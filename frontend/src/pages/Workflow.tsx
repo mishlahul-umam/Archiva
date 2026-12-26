@@ -29,10 +29,10 @@ export function Workflow() {
   const fetchData = async () => {
       try {
           const [pendingRes, statsRes] = await Promise.all([
-              axios.get('http://localhost:8000/workflow/pending', {
+              axios.get('/workflow/pending', {
                   headers: { Authorization: `Bearer ${token}` }
               }),
-              axios.get('http://localhost:8000/workflow/stats', {
+              axios.get('/workflow/stats', {
                   headers: { Authorization: `Bearer ${token}` }
               })
           ]);
@@ -52,7 +52,7 @@ export function Workflow() {
   const handleApprove = async (docId: number) => {
       setProcessingId(docId);
       try {
-          await axios.post(`http://localhost:8000/workflow/${docId}/approve`, {}, {
+          await axios.post(`/workflow/${docId}/approve`, {}, {
               headers: { Authorization: `Bearer ${token}` }
           });
           // Refresh data to update list and stats
@@ -69,7 +69,7 @@ export function Workflow() {
       if (!window.confirm("Are you sure you want to reject this document?")) return;
       setProcessingId(docId);
       try {
-          await axios.post(`http://localhost:8000/workflow/${docId}/reject`, {}, {
+          await axios.post(`/workflow/${docId}/reject`, {}, {
               headers: { Authorization: `Bearer ${token}` }
           });
           // Refresh data to update list and stats

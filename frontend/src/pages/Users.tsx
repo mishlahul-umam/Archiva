@@ -68,10 +68,10 @@ export function Users() {
   const fetchData = async () => {
       try {
         const [usersRes, groupsRes] = await Promise.all([
-            axios.get('http://localhost:8000/users', {
+            axios.get('/users', {
                 headers: { Authorization: `Bearer ${token}` }
             }),
-            axios.get('http://localhost:8000/groups', {
+            axios.get('/groups', {
                 headers: { Authorization: `Bearer ${token}` }
             })
         ]);
@@ -159,7 +159,7 @@ export function Users() {
       setLoading(true);
 
       try {
-          await axios.post('http://localhost:8000/users', {
+          await axios.post('/users', {
               username: formData.username,
               email: formData.email,
               first_name: formData.firstName,
@@ -211,7 +211,7 @@ export function Users() {
               payload.password = formData.password;
           }
 
-          await axios.put(`http://localhost:8000/users/${editingUser.id}`, payload, {
+          await axios.put(`/users/${editingUser.id}`, payload, {
               headers: { Authorization: `Bearer ${token}` }
           });
 
@@ -244,7 +244,7 @@ export function Users() {
       if (!window.confirm("Are you sure you want to delete this user?")) return;
       
       try {
-          await axios.delete(`http://localhost:8000/users/${userId}`, {
+          await axios.delete(`/users/${userId}`, {
               headers: { Authorization: `Bearer ${token}` }
           });
           fetchData();

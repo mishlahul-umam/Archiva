@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { Lock, User, ArrowRight, Loader2 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { Logo } from '../components/Logo';
+import { API_BASE_URL } from '../config';
 
 export function Login() {
   const [username, setUsername] = useState('');
@@ -23,7 +24,7 @@ export function Login() {
       formData.append('username', username);
       formData.append('password', password);
 
-      const response = await fetch('http://localhost:8000/token', {
+      const response = await fetch(`${API_BASE_URL}/token`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',

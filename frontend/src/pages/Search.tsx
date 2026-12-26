@@ -61,7 +61,7 @@ export function Search() {
       setLoading(true);
       setHasSearched(true);
       try {
-          const res = await axios.get('http://localhost:8000/documents', {
+          const res = await axios.get('/documents', {
               params: { search: query },
               headers: { Authorization: `Bearer ${token}` }
           });
@@ -90,7 +90,7 @@ export function Search() {
   const handleDownload = async (e: React.MouseEvent, doc: Document) => {
       e.stopPropagation();
       try {
-          const response = await axios.get(`http://localhost:8000/documents/${doc.id}/download`, {
+          const response = await axios.get(`/documents/${doc.id}/download`, {
               headers: { Authorization: `Bearer ${token}` },
               responseType: 'blob',
           });
@@ -111,7 +111,7 @@ export function Search() {
       if (!window.confirm(`Are you sure you want to delete document?`)) return;
       
       try {
-          await axios.delete(`http://localhost:8000/documents/${id}`, {
+          await axios.delete(`/documents/${id}`, {
               headers: { Authorization: `Bearer ${token}` }
           });
           setResults(results.filter(d => d.id !== id));
@@ -124,7 +124,7 @@ export function Search() {
   const handleViewOcr = async (e: React.MouseEvent, doc: Document) => {
       e.stopPropagation();
       try {
-           const response = await axios.get(`http://localhost:8000/documents/${doc.id}`, {
+           const response = await axios.get(`/documents/${doc.id}`, {
             headers: { Authorization: `Bearer ${token}` }
           });
           setSelectedDoc(response.data);
@@ -143,7 +143,7 @@ export function Search() {
   
   const fetchCabinets = async () => {
       try {
-          const response = await axios.get('http://localhost:8000/cabinets/', {
+          const response = await axios.get('/cabinets/', {
               headers: { Authorization: `Bearer ${token}` }
           });
           
@@ -175,7 +175,7 @@ export function Search() {
   const confirmCabinetAction = async () => {
       if (!selectedDoc || !selectedCabinetId) return;
       try {
-          await axios.post(`http://localhost:8000/cabinets/${selectedCabinetId}/documents/${selectedDoc.id}`, {}, {
+          await axios.post(`/cabinets/${selectedCabinetId}/documents/${selectedDoc.id}`, {}, {
               headers: { Authorization: `Bearer ${token}` }
           });
           alert("Cabinet updated successfully");
@@ -190,7 +190,7 @@ export function Search() {
 
   const handleDocumentClick = async (docId: number, filename: string, title: string) => {
       try {
-          const response = await axios.get(`http://localhost:8000/documents/${docId}/download`, {
+          const response = await axios.get(`/documents/${docId}/download`, {
               headers: { Authorization: `Bearer ${token}` },
               responseType: 'blob',
           });

@@ -175,7 +175,7 @@ export function Cabinets() {
 
     const fetchCabinets = async () => {
         try {
-            const res = await axios.get('http://localhost:8000/cabinets/', {
+            const res = await axios.get('/cabinets/', {
                 headers: { Authorization: `Bearer ${token}` }
             });
             setCabinets(res.data);
@@ -201,7 +201,7 @@ export function Cabinets() {
     const fetchDocuments = async (id: number) => {
         setLoading(true);
         try {
-            const res = await axios.get(`http://localhost:8000/cabinets/${id}`, {
+            const res = await axios.get(`/cabinets/${id}`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
             setDocuments(res.data.documents);
@@ -215,7 +215,7 @@ export function Cabinets() {
     const handleCreate = async () => {
         try {
             console.log("Creating cabinet with:", { name: cabinetName, parent_id: parentId });
-            await axios.post('http://localhost:8000/cabinets/', {
+            await axios.post('/cabinets/', {
                 name: cabinetName,
                 parent_id: parentId
             }, {
@@ -234,7 +234,7 @@ export function Cabinets() {
     const handleUpdate = async () => {
         if (!editingId) return;
         try {
-            await axios.put(`http://localhost:8000/cabinets/${editingId}`, {
+            await axios.put(`/cabinets/${editingId}`, {
                 name: cabinetName
             }, {
                 headers: { Authorization: `Bearer ${token}` }
@@ -252,7 +252,7 @@ export function Cabinets() {
     const handleDeleteCabinet = async (id: number) => {
         if (!window.confirm("Are you sure? This will fail if the cabinet has sub-cabinets.")) return;
         try {
-            await axios.delete(`http://localhost:8000/cabinets/${id}`, {
+            await axios.delete(`/cabinets/${id}`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
             if (selectedCabinetId === id) setSelectedCabinetId(null);
@@ -266,7 +266,7 @@ export function Cabinets() {
         e.stopPropagation();
         if (!window.confirm("Permanently delete this document?")) return;
         try {
-             await axios.delete(`http://localhost:8000/documents/${docId}`, {
+             await axios.delete(`/documents/${docId}`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
             if (selectedCabinetId) fetchDocuments(selectedCabinetId);
@@ -280,7 +280,7 @@ export function Cabinets() {
     const handleDownload = async (e: React.MouseEvent, doc: Document) => {
         e.stopPropagation();
         try {
-            const response = await axios.get(`http://localhost:8000/documents/${doc.id}/download`, {
+            const response = await axios.get(`/documents/${doc.id}/download`, {
                 headers: { Authorization: `Bearer ${token}` },
                 responseType: 'blob',
             });
@@ -299,7 +299,7 @@ export function Cabinets() {
     const handleViewOcr = async (e: React.MouseEvent, doc: Document) => {
         e.stopPropagation();
         try {
-             const response = await axios.get(`http://localhost:8000/documents/${doc.id}`, {
+             const response = await axios.get(`/documents/${doc.id}`, {
               headers: { Authorization: `Bearer ${token}` }
             });
             setSelectedDoc(response.data);
@@ -319,7 +319,7 @@ export function Cabinets() {
         if (!movingDoc || !targetCabinetId) return;
         try {
             // Add to new cabinet (API will handle moving if already in one)
-            await axios.post(`http://localhost:8000/cabinets/${targetCabinetId}/documents/${movingDoc.id}`, {}, {
+            await axios.post(`/cabinets/${targetCabinetId}/documents/${movingDoc.id}`, {}, {
                 headers: { Authorization: `Bearer ${token}` }
             });
             alert("Document moved successfully");

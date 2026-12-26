@@ -20,7 +20,7 @@ export function Audit() {
   useEffect(() => {
       const fetchLogs = async () => {
           try {
-              const res = await axios.get('http://localhost:8000/audit-logs', {
+              const res = await axios.get('/audit-logs', {
                   headers: { Authorization: `Bearer ${token}` }
               });
               setLogs(res.data);

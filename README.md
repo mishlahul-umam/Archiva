@@ -108,11 +108,13 @@ npm run dev
 
 The app runs at `http://localhost:5173`.
 
-> The frontend currently calls the API at `http://localhost:8000`, and the backend only allows CORS from `http://localhost:5173`. Keep both on their default ports for now.
+> By default the frontend calls the API at `http://localhost:8000`, and the backend allows requests from `http://localhost:5173`. To use other addresses, see [Configuration](#configuration).
 
 ## Configuration
 
-All backend settings live in `backend/.env` (see [`backend/.env.example`](backend/.env.example)).
+### Backend
+
+Settings live in `backend/.env` (see [`backend/.env.example`](backend/.env.example)).
 
 | Variable | Description |
 |---|---|
@@ -120,7 +122,18 @@ All backend settings live in `backend/.env` (see [`backend/.env.example`](backen
 | `SECRET_KEY` | Secret used to sign JWT tokens. Use a long random value. |
 | `ALGORITHM` | JWT signing algorithm (`HS256`) |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Token lifetime in minutes (`30`) |
+| `CORS_ORIGINS` | Optional. Comma-separated frontend origins allowed to call the API (default `http://localhost:5173`). |
 | `GEMINI_API_KEY` | Optional. Only used by the experimental scripts `debug_ai.py`, `list_models.py` and `test_ai.py`. |
+
+### Frontend
+
+Optional: without any configuration the frontend calls the API at `http://localhost:8000`. To change it, copy [`frontend/.env.example`](frontend/.env.example) to `frontend/.env`.
+
+| Variable | Description |
+|---|---|
+| `VITE_API_URL` | Base URL of the API (default `http://localhost:8000`). Use a relative prefix such as `/api` when a reverse proxy serves the frontend and the API on one origin. It is read at build time: restart `npm run dev` or rebuild after changing it. |
+
+`VITE_` variables end up in the public JavaScript bundle, so never put secrets in them.
 
 ## Roadmap
 
@@ -128,8 +141,8 @@ Archiva is an actively evolving portfolio project. Planned improvements:
 
 - Stricter role-based access control and workflow state checks
 - Authenticated file downloads instead of public static serving
-- A central API client with an environment-based API URL, and shared UI components
-- Reproducible setup: complete `requirements.txt`, Docker Compose, CI
+- A central API client and shared UI components
+- Reproducible setup: Docker Compose and CI
 - Automated tests for the backend and frontend
 - Better OCR (resolution and language options) and richer document analysis
 

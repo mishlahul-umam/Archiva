@@ -27,7 +27,7 @@ export function Permissions() {
 
   const fetchUsers = async () => {
       try {
-          const res = await axios.get('http://localhost:8000/users', {
+          const res = await axios.get('/users', {
               headers: { Authorization: `Bearer ${token}` }
           });
           setUsers(res.data);
@@ -47,7 +47,7 @@ export function Permissions() {
       setSaving(userId);
       setMessage(null);
       try {
-          await axios.put(`http://localhost:8000/users/${userId}`, 
+          await axios.put(`/users/${userId}`, 
               { role: newRole },
               { headers: { Authorization: `Bearer ${token}` } }
           );

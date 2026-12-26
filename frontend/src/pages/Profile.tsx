@@ -21,7 +21,7 @@ export function Profile() {
 
   const fetchProfile = async () => {
       try {
-          const res = await axios.get('http://localhost:8000/users/me', {
+          const res = await axios.get('/users/me', {
               headers: { Authorization: `Bearer ${token}` }
           });
           setFormData(prev => ({
@@ -62,7 +62,7 @@ export function Profile() {
       }
 
       try {
-          const meRes = await axios.get('http://localhost:8000/users/me', {
+          const meRes = await axios.get('/users/me', {
                headers: { Authorization: `Bearer ${token}` }
           });
           const userId = meRes.data.id;
@@ -78,7 +78,7 @@ export function Profile() {
               payload.password = formData.password;
           }
 
-          await axios.put(`http://localhost:8000/users/${userId}`, payload, {
+          await axios.put(`/users/${userId}`, payload, {
               headers: { Authorization: `Bearer ${token}` }
           });
 

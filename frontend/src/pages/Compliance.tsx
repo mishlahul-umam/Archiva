@@ -59,7 +59,7 @@ export function Compliance() {
   useEffect(() => {
       const fetchStats = async () => {
           try {
-              const res = await axios.get('http://localhost:8000/compliance/stats', {
+              const res = await axios.get('/compliance/stats', {
                   headers: { Authorization: `Bearer ${token}` }
               });
               setStats(res.data);
@@ -80,7 +80,7 @@ export function Compliance() {
       setLoadingDocs(true);
       setSelectedType(type);
       try {
-          const res = await axios.get('http://localhost:8000/documents', {
+          const res = await axios.get('/documents', {
               headers: { Authorization: `Bearer ${token}` }
           });
           
@@ -99,7 +99,7 @@ export function Compliance() {
   
   const fetchCabinets = async () => {
       try {
-          const response = await axios.get('http://localhost:8000/cabinets/', {
+          const response = await axios.get('/cabinets/', {
               headers: { Authorization: `Bearer ${token}` }
           });
           
@@ -124,7 +124,7 @@ export function Compliance() {
   const handleViewOcr = async (e: React.MouseEvent, doc: Document) => {
       e.stopPropagation();
       try {
-           const response = await axios.get(`http://localhost:8000/documents/${doc.id}`, {
+           const response = await axios.get(`/documents/${doc.id}`, {
             headers: { Authorization: `Bearer ${token}` }
           });
           setSelectedDoc(response.data);
@@ -136,7 +136,7 @@ export function Compliance() {
   const handleDownload = async (e: React.MouseEvent, docId: number, filename: string) => {
       e.stopPropagation();
       try {
-          const response = await axios.get(`http://localhost:8000/documents/${docId}/download`, {
+          const response = await axios.get(`/documents/${docId}/download`, {
               headers: { Authorization: `Bearer ${token}` },
               responseType: 'blob',
           });
@@ -156,7 +156,7 @@ export function Compliance() {
       e.stopPropagation();
       if (!window.confirm("Delete document?")) return;
       try {
-          await axios.delete(`http://localhost:8000/documents/${id}`, {
+          await axios.delete(`/documents/${id}`, {
               headers: { Authorization: `Bearer ${token}` }
           });
           // Refresh list
@@ -179,7 +179,7 @@ export function Compliance() {
   const confirmCabinetAction = async () => {
       if (!selectedDoc || !selectedCabinetId) return;
       try {
-          await axios.post(`http://localhost:8000/cabinets/${selectedCabinetId}/documents/${selectedDoc.id}`, {}, {
+          await axios.post(`/cabinets/${selectedCabinetId}/documents/${selectedDoc.id}`, {}, {
               headers: { Authorization: `Bearer ${token}` }
           });
           alert("Cabinet updated successfully");

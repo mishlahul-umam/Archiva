@@ -48,7 +48,7 @@ import React, { useCallback, useState, useEffect } from 'react';
 
   const fetchDocuments = async () => {
     try {
-      const response = await axios.get('http://localhost:8000/documents', {
+      const response = await axios.get('/documents', {
         headers: { Authorization: `Bearer ${token}` }
       });
       setDocuments(response.data);
@@ -68,7 +68,7 @@ import React, { useCallback, useState, useEffect } from 'react';
           // But wait, the previous turn implementation of GET /cabinets/ returns a tree.
           // Let's stick to the tree but flatten it for the select options for simplicity.
           
-          const response = await axios.get('http://localhost:8000/cabinets/', {
+          const response = await axios.get('/cabinets/', {
               headers: { Authorization: `Bearer ${token}` }
           });
           
@@ -103,7 +103,7 @@ import React, { useCallback, useState, useEffect } from 'react';
 
     try {
       // 1. Upload Document
-      const res = await axios.post('http://localhost:8000/documents', formData, {
+      const res = await axios.post('/documents', formData, {
         headers: {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'multipart/form-data',
@@ -114,7 +114,7 @@ import React, { useCallback, useState, useEffect } from 'react';
 
       // 2. Link to Cabinet if selected
       if (cabinetId) {
-          await axios.post(`http://localhost:8000/cabinets/${cabinetId}/documents/${newDocId}`, {}, {
+          await axios.post(`/cabinets/${cabinetId}/documents/${newDocId}`, {}, {
               headers: { Authorization: `Bearer ${token}` }
           });
       }
@@ -164,7 +164,7 @@ import React, { useCallback, useState, useEffect } from 'react';
 
           try {
               const cabId = parseInt(selectedCabinetId);
-              await axios.post(`http://localhost:8000/cabinets/${cabId}/documents/${selectedDoc.id}`, {}, {
+              await axios.post(`/cabinets/${cabId}/documents/${selectedDoc.id}`, {}, {
                   headers: { Authorization: `Bearer ${token}` }
               });
               alert("Document added to cabinet successfully");
@@ -183,7 +183,7 @@ import React, { useCallback, useState, useEffect } from 'react';
     if (!window.confirm("Are you sure you want to delete this document?")) return;
 
     try {
-      await axios.delete(`http://localhost:8000/documents/${id}`, {
+      await axios.delete(`/documents/${id}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       fetchDocuments(); // Refresh list
@@ -198,7 +198,7 @@ import React, { useCallback, useState, useEffect } from 'react';
       if (!window.confirm("Submit this document for approval?")) return;
       
       try {
-          await axios.post(`http://localhost:8000/workflow/${id}/submit`, {}, {
+          await axios.post(`/workflow/${id}/submit`, {}, {
               headers: { Authorization: `Bearer ${token}` }
           });
           fetchDocuments();
@@ -225,7 +225,7 @@ import React, { useCallback, useState, useEffect } from 'react';
   const handleViewOcr = async (e: React.MouseEvent, doc: Document) => {
       e.stopPropagation();
       try {
-           const response = await axios.get(`http://localhost:8000/documents/${doc.id}`, {
+           const response = await axios.get(`/documents/${doc.id}`, {
             headers: { Authorization: `Bearer ${token}` }
           });
           setSelectedDoc(response.data);
@@ -237,7 +237,7 @@ import React, { useCallback, useState, useEffect } from 'react';
   const handleDownload = async (e: React.MouseEvent, docId: number, filename: string) => {
       e.stopPropagation();
       try {
-          const response = await axios.get(`http://localhost:8000/documents/${docId}/download`, {
+          const response = await axios.get(`/documents/${docId}/download`, {
               headers: { Authorization: `Bearer ${token}` },
               responseType: 'blob',
           });
@@ -257,7 +257,7 @@ import React, { useCallback, useState, useEffect } from 'react';
 
   const handleDocumentClick = async (docId: number, filename: string, title: string) => {
       try {
-          const response = await axios.get(`http://localhost:8000/documents/${docId}/download`, {
+          const response = await axios.get(`/documents/${docId}/download`, {
               headers: { Authorization: `Bearer ${token}` },
               responseType: 'blob',
           });

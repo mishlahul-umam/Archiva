@@ -51,10 +51,10 @@ export function Dashboard() {
     const fetchData = async () => {
       try {
         const [docsRes, statsRes] = await Promise.all([
-            axios.get('http://localhost:8000/documents?limit=5', {
+            axios.get('/documents?limit=5', {
                 headers: { Authorization: `Bearer ${token}` }
             }),
-            axios.get('http://localhost:8000/dashboard/stats', {
+            axios.get('/dashboard/stats', {
                 headers: { Authorization: `Bearer ${token}` }
             })
         ]);
@@ -90,7 +90,7 @@ export function Dashboard() {
 
   const handleDocumentClick = async (docId: number, filename: string, title: string) => {
       try {
-          const response = await axios.get(`http://localhost:8000/documents/${docId}/download`, {
+          const response = await axios.get(`/documents/${docId}/download`, {
               headers: { Authorization: `Bearer ${token}` },
               responseType: 'blob',
           });
@@ -125,7 +125,7 @@ export function Dashboard() {
       setShowOcrModal(true);
       
       try {
-          const response = await axios.get(`http://localhost:8000/documents/${docId}/ocr`, {
+          const response = await axios.get(`/documents/${docId}/ocr`, {
               headers: { Authorization: `Bearer ${token}` }
           });
           setOcrContent(response.data.text || "No OCR text extracted for this document.");

@@ -51,7 +51,7 @@ export function Sidebar() {
                   const token = localStorage.getItem('token');
                   if (!token) return;
                   
-                  const res = await axios.get('http://localhost:8000/documents', {
+                  const res = await axios.get('/documents', {
                       headers: { Authorization: `Bearer ${token}` }
                   });
                   // Filter for pending documents. 
@@ -68,7 +68,7 @@ export function Sidebar() {
                   const token = localStorage.getItem('token');
                   if (!token) return;
 
-                  const res = await axios.get('http://localhost:8000/audit-logs?limit=1', {
+                  const res = await axios.get('/audit-logs?limit=1', {
                       headers: { Authorization: `Bearer ${token}` }
                   });
                   if (res.data && res.data.length > 0) {
@@ -98,7 +98,7 @@ export function Sidebar() {
                   const token = localStorage.getItem('token');
                   if (!token) return;
 
-                  const res = await axios.get('http://localhost:8000/audit-logs?limit=1', {
+                  const res = await axios.get('/audit-logs?limit=1', {
                       headers: { Authorization: `Bearer ${token}` }
                   });
                   if (res.data && res.data.length > 0) {
