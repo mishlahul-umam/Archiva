@@ -26,6 +26,7 @@ Archiva turns uploaded files into searchable, classified records. It extracts te
 | Document processing | PyMuPDF, pytesseract + Pillow |
 | Database | PostgreSQL (JSONB for AI metadata) |
 | Frontend | React 19, TypeScript, Vite 7, React Router 7, Tailwind CSS v4, axios, lucide-react |
+| Deployment | Docker Compose, nginx |
 
 ## Architecture
 
@@ -48,7 +49,9 @@ Upload flow: the file is stored in `backend/uploads/` and a record is created. A
 
 ```
 Archiva/
+├── docker-compose.yml      # PostgreSQL, backend and frontend (see "Run with Docker")
 ├── backend/
+│   ├── Dockerfile          # Python 3.12 image with Tesseract
 │   ├── main.py             # FastAPI app, CORS, router registration
 │   ├── models.py           # SQLAlchemy models
 │   ├── schemas*.py         # Pydantic schemas
@@ -61,6 +64,7 @@ Archiva/
 │   ├── migration.py        # Additional raw-SQL migrations
 │   └── create_*.py         # Database and admin bootstrap scripts
 └── frontend/
+    ├── Dockerfile          # Vite build served by nginx, which also proxies /api
     └── src/
         ├── pages/          # Dashboard, Documents, Search, Cabinets, Workflow,
         │                   # Audit, Compliance, Users, Permissions, Settings, Profile
@@ -110,6 +114,34 @@ The app runs at `http://localhost:5173`.
 
 > By default the frontend calls the API at `http://localhost:8000`, and the backend allows requests from `http://localhost:5173`. To use other addresses, see [Configuration](#configuration).
 
+## Run with Docker
+
+Docker Compose runs PostgreSQL, the backend (with Tesseract OCR included) and the frontend, so Python, Node.js, PostgreSQL and Tesseract do not have to be installed on your machine. You only need [Docker](https://docs.docker.com/get-docker/) with Compose v2.
+
+```bash
+cp .env.example .env        # then set POSTGRES_PASSWORD and SECRET_KEY in .env
+docker compose up -d --build
+docker compose exec backend python create_superuser.py
+```
+
+Open `http://localhost:8080` and sign in with the superuser you just created. Use a regular email address such as `you@example.com`: reserved names such as `.test` or `.local` are rejected by the API.
+
+| Service | What it does | Address |
+|---|---|---|
+| `frontend` | nginx: serves the app and proxies `/api` to the backend | `http://localhost:8080` (API docs at `/api/docs`) |
+| `backend` | FastAPI with Tesseract OCR (English; Indonesian data is installed but not used yet) | internal only |
+| `db` | PostgreSQL 17 | `127.0.0.1:5433`, for DBeaver or pgAdmin |
+
+The database and the uploaded files live in the Docker volumes `pgdata` and `uploads`, separate from a manual setup.
+
+```bash
+docker compose logs -f backend   # follow the backend log
+docker compose down              # stop, keep the data
+docker compose down -v           # stop and delete the database and the uploads
+```
+
+By default the app listens on `127.0.0.1` only. This setup is meant for local use and demos: before exposing it to a network, put it behind an HTTPS reverse proxy (the security work still planned is listed in the [Roadmap](#roadmap)).
+
 ## Configuration
 
 ### Backend
@@ -123,6 +155,7 @@ Settings live in `backend/.env` (see [`backend/.env.example`](backend/.env.examp
 | `ALGORITHM` | JWT signing algorithm (`HS256`) |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Token lifetime in minutes (`30`) |
 | `CORS_ORIGINS` | Optional. Comma-separated frontend origins allowed to call the API (default `http://localhost:5173`). |
+| `SQL_ECHO` | Optional. `true` logs every SQL statement with its parameters (default `false`). Debugging only. |
 | `GEMINI_API_KEY` | Optional. Only used by the experimental scripts `debug_ai.py`, `list_models.py` and `test_ai.py`. |
 
 ### Frontend
@@ -135,6 +168,20 @@ Optional: without any configuration the frontend calls the API at `http://localh
 
 `VITE_` variables end up in the public JavaScript bundle, so never put secrets in them.
 
+### Docker Compose
+
+Settings live in `.env` at the repository root (see [`.env.example`](.env.example)). The Docker setup does not read `backend/.env`.
+
+| Variable | Description |
+|---|---|
+| `POSTGRES_PASSWORD` | Required. Database password; use URL-safe characters only (letters, digits, `-`, `_`). |
+| `SECRET_KEY` | Required. Secret used to sign JWT tokens. Use a long random value. |
+| `POSTGRES_DB`, `POSTGRES_USER` | Database and user created on the first start (default `archiva`) |
+| `WEB_BIND` | Address the app listens on (default `127.0.0.1`; `0.0.0.0` exposes it to the network) |
+| `WEB_PORT` | Port of the app (default `8080`) |
+| `DB_HOST_PORT` | Port on `127.0.0.1` for the Docker PostgreSQL (default `5433`) |
+| `SQL_ECHO` | `true` logs every SQL statement (default `false`) |
+
 ## Roadmap
 
 Archiva is an actively evolving portfolio project. Planned improvements:
@@ -142,7 +189,7 @@ Archiva is an actively evolving portfolio project. Planned improvements:
 - Stricter role-based access control and workflow state checks
 - Authenticated file downloads instead of public static serving
 - A central API client and shared UI components
-- Reproducible setup: Docker Compose and CI
+- Continuous integration and a production deployment guide (HTTPS)
 - Automated tests for the backend and frontend
 - Better OCR (resolution and language options) and richer document analysis
 

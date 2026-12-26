@@ -1,0 +1,79 @@
+# Archiva with Docker Compose: PostgreSQL, FastAPI backend (with Tesseract) and the
+# React frontend served by nginx, which also proxies /api to the backend.
+#
+# Setup: copy .env.example to .env, fill in the values, then run
+#   docker compose up -d --build
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-archiva}
+      POSTGRES_USER: ${POSTGRES_USER:-archiva}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (see .env.example)}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      # Loopback only, for tools such as DBeaver or pgAdmin. The backend uses the
+      # internal network. 5433 because a PostgreSQL on the host often has 5432 already.
+      - "127.0.0.1:${DB_HOST_PORT:-5433}:5432"
+    healthcheck:
+      # -h 127.0.0.1 matters: on the first start the image runs a temporary server that
+      # listens on the Unix socket only, and it must not count as ready.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    # No published port: the API is reached through the frontend, under /api.
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-archiva}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-archiva}
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env (see .env.example)}
+      ALGORITHM: ${ALGORITHM:-HS256}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
+      CORS_ORIGINS: http://localhost:${WEB_PORT:-8080}
+      SQL_ECHO: ${SQL_ECHO:-false}
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      # Python because the slim image has no curl. urlopen fails on any HTTP error.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      # The schema migrations run before the server starts.
+      start_period: 60s
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: /api
+    restart: unless-stopped
+    ports:
+      # Loopback by default: there is no HTTPS yet and some endpoints are still open
+      # (see the roadmap). Set WEB_BIND=0.0.0.0 in .env to reach the app from other devices.
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:80"
+    depends_on:
+      # nginx exits at startup if the "backend" host name does not resolve yet.
+      backend:
+        condition: service_healthy
+    healthcheck:
+      # 127.0.0.1 and not localhost, which can resolve to IPv6: nginx listens on IPv4 only.
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  pgdata:
+  uploads:

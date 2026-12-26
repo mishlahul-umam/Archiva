@@ -1,0 +1,12 @@
+# "**/" is needed to match nested folders: unlike .gitignore, a plain pattern here
+# only matches at the root of the build context.
+venv/
+**/__pycache__/
+**/*.pyc
+
+# User files live in the uploads volume, never in the image.
+uploads/
+
+# Secrets are passed as environment variables by docker-compose.yml.
+.env
+.env.*

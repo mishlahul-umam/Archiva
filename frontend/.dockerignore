@@ -1,0 +1,6 @@
+node_modules/
+dist/
+
+# A local .env must not change the API URL that is built into the image.
+.env
+.env.*
