@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ShieldCheck, AlertTriangle, CheckCircle2, PieChart, Loader2, FileText, X } from 'lucide-react';
+import { ShieldCheck, AlertTriangle, CheckCircle2, PieChart, Loader2, FileText, X, Shield } from 'lucide-react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
