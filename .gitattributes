@@ -1,0 +1,3 @@
+# Store text files with LF line endings in the repository on every machine,
+# so Windows and Linux checkouts never show phantom modifications.
+* text=auto eol=lf

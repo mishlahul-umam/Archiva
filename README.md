@@ -72,7 +72,7 @@ Archiva/
 
 ### Prerequisites
 
-- Python 3.8 or newer (developed on 3.8.6)
+- Python 3.10 or newer
 - Node.js 20.19+ or 22.12+ (required by Vite 7)
 - PostgreSQL
 - [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) installed and available on your `PATH` (needed for image OCR)
