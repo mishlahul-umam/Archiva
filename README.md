@@ -8,8 +8,8 @@ Archiva turns uploaded files into searchable, classified records. It extracts te
 
 | Area | What it does |
 |---|---|
-| Upload and OCR | Upload PDFs and images. Text is extracted in the background with PyMuPDF (PDF) and Tesseract (JPG, PNG, BMP, TIFF). |
-| Automatic analysis | A local, rule-based engine classifies each document (Invoice, Contract, Resume, Report, Letter), writes an extractive summary, and extracts entities (emails, dates, amounts, names) and tags. No external AI service is called. |
+| Upload and OCR | Upload PDFs and images. Text is extracted in the background with PyMuPDF (PDF) and Tesseract (JPG, PNG, BMP, TIFF). Images are enlarged and converted to high-contrast grayscale first and scanned PDF pages are rendered at 300 DPI, so small photos such as receipts stay readable. Indonesian and English are read by default. |
+| Automatic analysis | A local, rule-based engine classifies each document (Invoice, Receipt, Contract, Resume, Report, Letter, or Unknown when the evidence is too weak), writes a short extractive summary, and extracts entities (emails, dates, the largest amounts, names after a title or label) and tags. No external AI service is called. |
 | Search | Case-insensitive search across titles, file names and extracted text. |
 | Cabinets | Nested folders (a cabinet tree) to organise documents. |
 | Approval workflow | Documents move through draft, pending, approved and rejected, with a pending queue for reviewers. |
@@ -59,7 +59,8 @@ Archiva/
 │   ├── database.py         # Async engine and session (reads .env)
 │   ├── routers/            # auth, documents, groups, dashboard, audit,
 │   │                       # compliance, workflow, cabinets
-│   ├── services/           # AI analysis engine, audit logging
+│   ├── services/           # OCR image preparation, AI analysis engine, audit logging
+│   ├── tests/              # pytest suite (see "Run the tests")
 │   ├── alembic/            # Database migrations
 │   ├── migration.py        # Additional raw-SQL migrations
 │   └── create_*.py         # Database and admin bootstrap scripts
@@ -79,7 +80,7 @@ Archiva/
 - Python 3.10 or newer
 - Node.js 20.19+ or 22.12+ (required by Vite 7)
 - PostgreSQL
-- [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) installed and available on your `PATH` (needed for image OCR)
+- [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) installed and available on your `PATH` (needed for image OCR). Add the `ind` (Indonesian) language data to read Indonesian text; without it, English is used.
 
 ### 1. Backend
 
@@ -101,6 +102,16 @@ uvicorn main:app --reload
 The API runs at `http://localhost:8000`, with interactive docs at `http://localhost:8000/docs`.
 
 `create_default_admin.py` creates a `SuperAdmin` user named `admin` with the password `admin`. This is for local development only: change the password right after the first login, or use `create_superuser.py` to choose your own credentials.
+
+#### Run the tests
+
+```bash
+cd backend
+pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+The tests need neither a database nor Tesseract. They cover the OCR image preparation, what is stored for each kind of upload, and the document analysis rules.
 
 ### 2. Frontend
 
@@ -129,7 +140,7 @@ Open `http://localhost:8080` and sign in with the superuser you just created. Us
 | Service | What it does | Address |
 |---|---|---|
 | `frontend` | nginx: serves the app and proxies `/api` to the backend | `http://localhost:8080` (API docs at `/api/docs`) |
-| `backend` | FastAPI with Tesseract OCR (English; Indonesian data is installed but not used yet) | internal only |
+| `backend` | FastAPI with Tesseract OCR (English and Indonesian) | internal only |
 | `db` | PostgreSQL 17 | `127.0.0.1:5433`, for DBeaver or pgAdmin |
 
 The database and the uploaded files live in the Docker volumes `pgdata` and `uploads`, separate from a manual setup.
@@ -156,6 +167,8 @@ Settings live in `backend/.env` (see [`backend/.env.example`](backend/.env.examp
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Token lifetime in minutes (`30`) |
 | `CORS_ORIGINS` | Optional. Comma-separated frontend origins allowed to call the API (default `http://localhost:5173`). |
 | `SQL_ECHO` | Optional. `true` logs every SQL statement with its parameters (default `false`). Debugging only. |
+| `OCR_LANGS` | Optional. Tesseract languages joined with `+` (default `ind+eng`). Languages that are not installed are skipped with a warning; if none is left, English is used. |
+| `OCR_PSM` | Optional. Tesseract page segmentation mode, 0 to 13 (default: Tesseract's own, right for most files). Modes 0 and 2 return no text. |
 | `GEMINI_API_KEY` | Optional. Only used by the experimental scripts `debug_ai.py`, `list_models.py` and `test_ai.py`. |
 
 ### Frontend
@@ -181,6 +194,7 @@ Settings live in `.env` at the repository root (see [`.env.example`](.env.exampl
 | `WEB_PORT` | Port of the app (default `8080`) |
 | `DB_HOST_PORT` | Port on `127.0.0.1` for the Docker PostgreSQL (default `5433`) |
 | `SQL_ECHO` | `true` logs every SQL statement (default `false`) |
+| `OCR_LANGS`, `OCR_PSM` | Tesseract languages (default `ind+eng`) and page segmentation mode (default: Tesseract's own). Same meaning as in the backend table above. |
 
 ## Roadmap
 
@@ -190,8 +204,8 @@ Archiva is an actively evolving portfolio project. Planned improvements:
 - Authenticated file downloads instead of public static serving
 - A central API client and shared UI components
 - Continuous integration and a production deployment guide (HTTPS)
-- Automated tests for the backend and frontend
-- Better OCR (resolution and language options) and richer document analysis
+- Automated tests for the API endpoints and the frontend (the OCR and analysis code already has a pytest suite)
+- Richer document analysis: structured fields for receipts and invoices (vendor, date, total) and Indonesian payment receipts (kuitansi)
 
 ## License
 

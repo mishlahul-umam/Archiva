@@ -27,6 +27,7 @@ from schemas_doc_group import DocumentResponse
 from routers.auth import get_current_user
 from services.ai_service import extract_metadata
 from services.audit_service import log_action
+from services.ocr_service import image_to_text
 
 router = APIRouter(tags=["Documents"])
 
@@ -40,8 +41,19 @@ def is_tesseract_installed():
     except Exception:
         return False
 
+# Scanned PDF pages are rendered at 300 DPI (PDF units are 1/72 inch). Only pages larger than A3
+# get less: a phone photo saved as PDF with 1 pixel = 1 point would need gigabytes of memory.
+PDF_OCR_ZOOM = 300 / 72
+PDF_OCR_MAX_PIXELS = 25_000_000
+
+def render_page_for_ocr(page):
+    zoom = min(PDF_OCR_ZOOM, (PDF_OCR_MAX_PIXELS / page.rect.get_area()) ** 0.5)
+    pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), colorspace=pymupdf.csGRAY)
+    return Image.frombytes("L", (pix.width, pix.height), pix.samples)
+
 async def process_ocr(document_id: int, file_path: str):
     extracted_text = ""
+    has_real_text = False  # Stays False for placeholder messages: they are stored, not analyzed
     error_message = None
 
     try:
@@ -58,19 +70,20 @@ async def process_ocr(document_id: int, file_path: str):
                     text += page.get_text() + "\n"
                 
                 extracted_text = text.strip()
+                has_real_text = bool(extracted_text)
                 
                 # If no text found, try OCR on images within PDF if Tesseract is available
                 if not extracted_text:
                     if is_tesseract_installed():
                          # Clean text, don't add "Info" prefix
-                         for page_num, page in enumerate(doc):
-                            pix = page.get_pixmap()
-                            img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+                         for page in doc:
+                            img = render_page_for_ocr(page)
                             # Offload blocking IO to thread
                             loop = asyncio.get_event_loop()
-                            page_text = await loop.run_in_executor(None, lambda: pytesseract.image_to_string(img))
+                            page_text = await loop.run_in_executor(None, image_to_text, img)
                             extracted_text += f"{page_text}\n"
                          extracted_text = extracted_text.strip()
+                         has_real_text = bool(extracted_text)
                     else:
                         extracted_text = "[OCR Info] No text layer found in PDF. Scanned PDF OCR requires Tesseract."
                 
@@ -85,8 +98,8 @@ async def process_ocr(document_id: int, file_path: str):
                 try:
                     # Offload blocking IO to thread
                     loop = asyncio.get_event_loop()
-                    text = await loop.run_in_executor(None, lambda: pytesseract.image_to_string(Image.open(file_path)))
-                    extracted_text = text.strip()
+                    extracted_text = await loop.run_in_executor(None, lambda: image_to_text(Image.open(file_path)))
+                    has_real_text = bool(extracted_text)
                 except Exception as e:
                      error_message = f"Image OCR failed: {str(e)}"
             else:
@@ -109,7 +122,7 @@ async def process_ocr(document_id: int, file_path: str):
                 document.ocr_content = extracted_text if extracted_text else "[OCR Info] No text could be extracted."
                 
                 # AI Metadata Extraction
-                if extracted_text and not error_message:
+                if has_real_text:
                     try:
                         ai_data = await extract_metadata(extracted_text)
                         document.ai_metadata = ai_data

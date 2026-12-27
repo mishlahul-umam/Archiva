@@ -4,7 +4,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
 # OCR engine called by pytesseract. English comes with tesseract-ocr;
-# tesseract-ocr-ind adds the Indonesian data (not used by the app yet).
+# tesseract-ocr-ind adds the Indonesian data (the default OCR_LANGS is ind+eng).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-ind \
     && rm -rf /var/lib/apt/lists/*

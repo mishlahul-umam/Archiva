@@ -38,6 +38,9 @@ services:
       ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
       CORS_ORIGINS: http://localhost:${WEB_PORT:-8080}
       SQL_ECHO: ${SQL_ECHO:-false}
+      # An empty OCR_PSM means Tesseract's default mode.
+      OCR_LANGS: ${OCR_LANGS:-ind+eng}
+      OCR_PSM: ${OCR_PSM:-}
     volumes:
       - uploads:/app/uploads
     depends_on:

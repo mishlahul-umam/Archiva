@@ -4,6 +4,10 @@ venv/
 **/__pycache__/
 **/*.pyc
 
+# Tests run on the development machine only.
+tests/
+.pytest_cache/
+
 # User files live in the uploads volume, never in the image.
 uploads/
 
