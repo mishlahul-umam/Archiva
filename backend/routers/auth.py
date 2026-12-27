@@ -73,6 +73,10 @@ async def login_for_access_token(
     
     return {"access_token": access_token, "token_type": "bearer"}
 
+async def email_is_taken(db: AsyncSession, email: str) -> bool:
+    """The email column is unique, so a second user with the same email would fail at commit."""
+    return await db.scalar(select(User.id).where(User.email == email)) is not None
+
 @router.post("/users", response_model=UserResponse)
 async def create_user(
     user: UserCreate, 
@@ -87,7 +91,9 @@ async def create_user(
     db_user = result.scalars().first()
     if db_user:
         raise HTTPException(status_code=400, detail="Username already registered")
-    
+    if await email_is_taken(db, user.email):
+        raise HTTPException(status_code=400, detail="Email already registered")
+
     hashed_password = get_password_hash(user.password)
     new_user = User(
         username=user.username,
@@ -143,7 +149,9 @@ async def update_user(
              raise HTTPException(status_code=400, detail="Username already taken")
         user.username = user_update.username
 
-    if user_update.email:
+    if user_update.email and user_update.email != user.email:
+        if await email_is_taken(db, user_update.email):
+            raise HTTPException(status_code=400, detail="Email already registered")
         user.email = user_update.email
     if user_update.first_name:
         user.first_name = user_update.first_name
