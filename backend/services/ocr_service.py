@@ -16,6 +16,9 @@ MIN_WIDTH = 1200
 MAX_UPSCALE = 4.0
 MAX_SIDE = 5000
 
+# Page segmentation modes that return text. Modes 0 and 2 only analyze the layout.
+TEXT_MODES = {1, *range(3, 14)}
+
 
 def prepare_image_for_ocr(img: Image.Image) -> Image.Image:
     """Return the image upright, in high-contrast grayscale, and enlarged if it is small."""
@@ -53,15 +56,22 @@ def get_ocr_languages() -> str:
     return languages
 
 
+@lru_cache
+def get_psm_option(psm: str) -> str:
+    """Return the "--psm" option for a page segmentation mode, or "" if it cannot be used.
+
+    Cached: the warning should appear only once, not for every page.
+    """
+    if psm.isdecimal() and int(psm) in TEXT_MODES:
+        return f"--psm {int(psm)}"
+    logger.warning("Ignoring OCR_PSM=%s: it must be 1 or an integer from 3 to 13", psm)
+    return ""
+
+
 def build_tesseract_config() -> str:
     """Return the "--psm" option for OCR_PSM, or "" to keep Tesseract's default."""
     psm = os.getenv("OCR_PSM", "").strip()
-    if not psm:
-        return ""
-    if psm.isdecimal() and int(psm) <= 13:
-        return f"--psm {int(psm)}"
-    logger.warning("Ignoring OCR_PSM=%s: it must be an integer from 0 to 13", psm)
-    return ""
+    return get_psm_option(psm) if psm else ""
 
 
 def image_to_text(img: Image.Image) -> str:

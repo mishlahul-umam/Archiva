@@ -1,5 +1,6 @@
 """Rule-based analysis: document type, tags, entities and summary."""
 import asyncio
+import time
 
 import pytest
 
@@ -52,6 +53,12 @@ def analyze(text):
     return asyncio.run(extract_metadata(text))
 
 
+def seconds(function, text):
+    start = time.perf_counter()
+    function(text)
+    return time.perf_counter() - start
+
+
 # --- whole documents ---
 
 def test_receipt():
@@ -91,11 +98,46 @@ def test_entities_are_emails_dates_amounts_and_names():
     assert analyze(text)["entities"] == ["budi@example.com", "5 Mei 2026", "Rp 6.000", "Budi Santoso"]
 
 
+# --- running time: the analysis blocks the API while it runs ---
+
+@pytest.mark.parametrize("unit", ["a", "1", ".", "@", "a@", "Rp ", "Yth. ", "\n", " "])
+@pytest.mark.parametrize("rule", [
+    local_ai.classify,
+    local_ai.summarize,
+    local_ai.extract_emails,
+    local_ai.extract_dates,
+    local_ai.extract_amounts,
+    local_ai.extract_names,
+    local_ai.generate_tags,
+], ids=lambda rule: rule.__name__)
+def test_no_rule_is_slow_on_hostile_text(rule, unit):
+    # A rule with quadratic running time already fails at the first size: seconds, not minutes
+    for size in (40_000, 200_000):
+        assert seconds(rule, (unit * size)[:size]) < 2
+
+
+def test_a_very_long_text_is_not_slow():
+    text = (RECEIPT * 10_000)[:5_000_000]
+    assert len(text) == 5_000_000
+    assert seconds(analyze, text) < 2
+
+
+def test_only_the_first_200_000_characters_are_analyzed():
+    assert analyze("budi@example.com".rjust(200_000))["entities"] == ["budi@example.com"]
+    assert analyze(" " * 200_000 + INVOICE) == {
+        "document_type": "Unknown", "summary": "", "tags": [], "entities": []
+    }
+
+
 # --- document type ---
 
 @pytest.mark.parametrize("text, expected", [
     ("Struk belanja. Tunai 50.000, kembalian 5.000", "Receipt"),
     ("RECEIPT. Subtotal 9.00, total 9.90. Thank you", "Receipt"),
+    ("Kuitansi. Telah terima dari Budi", "Receipt"),
+    ("Kwitansi. Sudah terima dari Budi", "Receipt"),
+    ("Uang sejumlah Rp 50.000. Untuk pembayaran: parkir", "Receipt"),
+    ("Uang sejumlah Rp 50.000. Untuk pembayaran : parkir", "Receipt"),
     ("Faktur penjualan, jatuh tempo 10 Mei 2026", "Invoice"),
     ("This Agreement is made by and\nbetween Acme Ltd and Budi Santoso", "Contract"),
     ("SURAT PERJANJIAN. Pihak Pertama menyewakan rumah", "Contract"),
@@ -140,6 +182,23 @@ def test_indonesian_function_words_are_not_tags():
         "lebih setelah sebelum kepada jika bila tetapi sehingga ketika bahwa tersebut seperti secara gudang"
     )
     assert local_ai.generate_tags(text) == ["gudang"]
+
+
+# --- emails ---
+
+@pytest.mark.parametrize("text, expected", [
+    ("Write to budi@example.com.", ["budi@example.com"]),
+    ("Write to budi@example.com, or call us", ["budi@example.com"]),
+    ("budi@example.com...", ["budi@example.com"]),
+    ("first.last+tag@mail.co.id", ["first.last+tag@mail.co.id"]),
+    ("<budi@example.com>; siti_n@kantor-pusat.example.com", ["budi@example.com", "siti_n@kantor-pusat.example.com"]),
+    # The domain needs a dot, with something after it
+    ("budi@localhost", []),
+    ("budi@example.", []),
+    ("Follow @example.com", []),
+])
+def test_extract_emails(text, expected):
+    assert local_ai.extract_emails(text) == expected
 
 
 # --- amounts ---

@@ -4,6 +4,9 @@ from datetime import date
 
 # --- Local AI Implementation (Dependency-Free) ---
 
+# The analysis blocks the whole API while it runs, so only the start of a very long text is read.
+MAX_ANALYSIS_CHARS = 200_000
+
 SHORT_TEXT = 200  # characters: a shorter text is its own summary
 MAX_SENTENCE = 200
 MAX_SUMMARY = 400
@@ -16,6 +19,10 @@ WORD = re.compile(r"\b[^\W\d_]{4,}\b")
 # A line break ends a sentence, unless the next line goes on in lowercase: PDF text is wrapped.
 LINE_END = re.compile(r"\n(?![^\S\n]*[a-z])")
 SENTENCE_END = re.compile(r"(?<!\w\.\w.)(?<![A-Z][a-z]\.)(?<=\.|\?)\s")
+
+# The lookbehind keeps the search linear: without it, every position of a long run of letters
+# would be tried as the start of an address.
+EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 
 AMOUNT = re.compile(
     r"(?P<currency>(?<![a-z])(?:rp\.?|idr|usd)|[$€£])[^\S\n]*(?P<number>\d+(?:[.,]\d+)*)",
@@ -122,12 +129,14 @@ class LocalAI:
         }
         
         # Whole words or phrases. "subtotal" and "total" are on invoices and on receipts, so they
-        # count for both and never decide between the two.
+        # count for both and never decide between the two. "untuk pembayaran" must be a label with
+        # a colon, as on a kuitansi: invoices say "untuk pembayaran, silakan transfer ke ...".
         self.doc_types = {
             "Invoice": ["invoice", "faktur", "tagihan", "bill to", "due date", "amount due", "balance due",
                         "total due", "payment terms", "jatuh tempo", "subtotal", "total"],
-            "Receipt": ["struk", "receipt", "kasir", "tunai", "kembali", "kembalian", "bayar", "terima kasih",
-                        "thank you", "subtotal", "total"],
+            "Receipt": ["struk", "receipt", "kuitansi", "kwitansi", "telah terima dari", "sudah terima dari",
+                        "uang sejumlah", "untuk pembayaran(?= ?:)", "kasir", "tunai", "kembali", "kembalian",
+                        "bayar", "terima kasih", "thank you", "subtotal", "total"],
             "Contract": ["agreement", "contract", "by and between", "parties", "witnesseth", "hereinafter",
                          "perjanjian", "kontrak", "para pihak", "pihak pertama", "pihak kedua"],
             "Resume": ["resume", "curriculum vitae", "daftar riwayat hidup", "experience", "education", "skills",
@@ -203,9 +212,12 @@ class LocalAI:
         names = [name for name in NAME.findall(text) if name]
         return list(dict.fromkeys(names))[:5]
 
+    def extract_emails(self, text):
+        return EMAIL.findall(text)
+
     def extract_entities(self, text):
-        emails = re.findall(r'[\w.+-]+@[\w-]+\.[\w.-]+', text)
-        entities = emails + self.extract_dates(text) + self.extract_amounts(text) + self.extract_names(text)
+        entities = (self.extract_emails(text) + self.extract_dates(text) + self.extract_amounts(text)
+                    + self.extract_names(text))
         return list(dict.fromkeys(entities)) # Unique
 
     def generate_tags(self, text):
@@ -228,6 +240,7 @@ async def extract_metadata(text: str) -> dict:
         }
         
     # Run analysis
+    text = text[:MAX_ANALYSIS_CHARS]
     doc_type = local_ai.classify(text)
     summary = local_ai.summarize(text)
     entities = local_ai.extract_entities(text)

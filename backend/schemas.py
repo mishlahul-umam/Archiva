@@ -4,12 +4,13 @@ from datetime import datetime
 
 class UserBase(BaseModel):
     username: str
-    email: EmailStr
+    email: str  # Validated on input only: a stored address must never make a response fail
     first_name: Optional[str] = None
     last_name: Optional[str] = None
     role: Optional[str] = "Viewer"
 
 class UserCreate(UserBase):
+    email: EmailStr
     password: str
 
 class UserUpdate(BaseModel):

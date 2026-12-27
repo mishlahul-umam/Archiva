@@ -17,8 +17,9 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Set sqlalchemy.url in alembic.ini or override here
-config.set_main_option("sqlalchemy.url", DATABASE_URL)
+# Set sqlalchemy.url in alembic.ini or override here. "%" has a special meaning in the config,
+# so it is doubled: a URL-encoded password can contain it ("%40" is "@").
+config.set_main_option("sqlalchemy.url", DATABASE_URL.replace("%", "%%"))
 
 # add your model's MetaData object here
 # for 'autogenerate' support

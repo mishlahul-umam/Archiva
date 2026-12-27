@@ -101,7 +101,7 @@ uvicorn main:app --reload
 
 The API runs at `http://localhost:8000`, with interactive docs at `http://localhost:8000/docs`.
 
-`create_default_admin.py` creates a `SuperAdmin` user named `admin` with the password `admin`. This is for local development only: change the password right after the first login, or use `create_superuser.py` to choose your own credentials.
+`create_default_admin.py` creates a `SuperAdmin` user named `admin` with the password `admin`. This is for local development only: change the password right after the first login, or use `create_superuser.py` to choose your own credentials (the password needs at least 8 characters).
 
 #### Run the tests
 
@@ -111,7 +111,7 @@ pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-The tests need neither a database nor Tesseract. They cover the OCR image preparation, what is stored for each kind of upload, and the document analysis rules.
+The tests need neither a database nor Tesseract. They cover the OCR image preparation, what is stored for each kind of upload, the document analysis rules, and the checks on user emails.
 
 ### 2. Frontend
 
@@ -135,7 +135,7 @@ docker compose up -d --build
 docker compose exec backend python create_superuser.py
 ```
 
-Open `http://localhost:8080` and sign in with the superuser you just created. Use a regular email address such as `you@example.com`: reserved names such as `.test` or `.local` are rejected by the API.
+Open `http://localhost:8080` and sign in with the superuser you just created. The script asks again when the email is not accepted (reserved names such as `.test` or `.local` are refused, as in the API) or when the password is shorter than 8 characters.
 
 | Service | What it does | Address |
 |---|---|---|
@@ -168,7 +168,7 @@ Settings live in `backend/.env` (see [`backend/.env.example`](backend/.env.examp
 | `CORS_ORIGINS` | Optional. Comma-separated frontend origins allowed to call the API (default `http://localhost:5173`). |
 | `SQL_ECHO` | Optional. `true` logs every SQL statement with its parameters (default `false`). Debugging only. |
 | `OCR_LANGS` | Optional. Tesseract languages joined with `+` (default `ind+eng`). Languages that are not installed are skipped with a warning; if none is left, English is used. |
-| `OCR_PSM` | Optional. Tesseract page segmentation mode, 0 to 13 (default: Tesseract's own, right for most files). Modes 0 and 2 return no text. |
+| `OCR_PSM` | Optional. Tesseract page segmentation mode: 1, or 3 to 13 (default: Tesseract's own, right for most files). Other values are ignored with a warning in the log: modes 0 and 2 return no text. |
 | `GEMINI_API_KEY` | Optional. Only used by the experimental scripts `debug_ai.py`, `list_models.py` and `test_ai.py`. |
 
 ### Frontend
@@ -205,7 +205,7 @@ Archiva is an actively evolving portfolio project. Planned improvements:
 - A central API client and shared UI components
 - Continuous integration and a production deployment guide (HTTPS)
 - Automated tests for the API endpoints and the frontend (the OCR and analysis code already has a pytest suite)
-- Richer document analysis: structured fields for receipts and invoices (vendor, date, total) and Indonesian payment receipts (kuitansi)
+- Richer document analysis: structured fields for receipts and invoices (vendor, date, total)
 
 ## License
 

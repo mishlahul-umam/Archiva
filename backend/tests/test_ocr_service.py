@@ -8,6 +8,7 @@ from PIL import Image
 from services.ocr_service import (
     build_tesseract_config,
     get_ocr_languages,
+    get_psm_option,
     image_to_text,
     prepare_image_for_ocr,
 )
@@ -15,11 +16,12 @@ from services.ocr_service import (
 
 @pytest.fixture(autouse=True)
 def default_settings(monkeypatch):
-    """Every test starts with no OCR settings, no cached languages and a full Tesseract install."""
+    """Every test starts with no OCR settings, empty caches and a full Tesseract install."""
     monkeypatch.delenv("OCR_LANGS", raising=False)
     monkeypatch.delenv("OCR_PSM", raising=False)
     monkeypatch.setattr(pytesseract, "get_languages", lambda: ["eng", "ind", "osd"])
     get_ocr_languages.cache_clear()
+    get_psm_option.cache_clear()
 
 
 def save_and_reopen(img, file_format, **options):
@@ -142,7 +144,8 @@ def test_languages_are_looked_up_and_reported_only_once(monkeypatch, caplog):
 @pytest.mark.parametrize("setting, expected", [
     (None, ""),
     ("", ""),
-    ("0", "--psm 0"),
+    ("1", "--psm 1"),
+    ("3", "--psm 3"),
     ("6", "--psm 6"),
     ("13", "--psm 13"),
 ])
@@ -153,13 +156,15 @@ def test_page_segmentation_mode(monkeypatch, caplog, setting, expected):
     assert caplog.records == []
 
 
-@pytest.mark.parametrize("setting", ["14", "-1", "6.5", "auto", "6 -l eng"])
-def test_invalid_page_segmentation_mode_is_ignored_with_a_warning(monkeypatch, caplog, setting):
+# Tesseract knows modes 0 and 2, but they return no text.
+@pytest.mark.parametrize("setting", ["0", "2", "14", "-1", "6.5", "auto", "6 -l eng"])
+def test_unusable_page_segmentation_mode_is_ignored_with_one_warning(monkeypatch, caplog, setting):
     monkeypatch.setenv("OCR_PSM", setting)
-    assert build_tesseract_config() == ""
-    [warning] = caplog.records
+    pages = [build_tesseract_config(), build_tesseract_config()]
+    assert pages == ["", ""]
+    [warning] = caplog.records  # one for the setting, not one for every page
     assert warning.levelname == "WARNING"
-    assert setting in warning.getMessage()
+    assert f"OCR_PSM={setting}" in warning.getMessage()
 
 
 # --- image_to_text ---
