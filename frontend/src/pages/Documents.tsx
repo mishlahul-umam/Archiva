@@ -286,11 +286,13 @@ import React, { useCallback, useState, useEffect } from 'react';
   };
 
   const canUpload = user?.role === 'SuperAdmin' || user?.role === 'Admin' || user?.role === 'DocumentManager';
+  // Also decides who can move the document to a cabinet: the server has one rule for both
   const canDelete = (doc: Document) => {
       if (user?.role === 'SuperAdmin' || user?.role === 'Admin') return true;
       if (user?.role === 'DocumentManager' && doc.owner_id === user.id) return true;
       return false;
   };
+  const canSubmit = (doc: Document) => user?.role === 'SuperAdmin' || user?.role === 'Admin' || doc.owner_id === user?.id;
 
   return (
     <div className="space-y-6 relative">
@@ -395,8 +397,8 @@ import React, { useCallback, useState, useEffect } from 'react';
                             onDelete={(e, d) => handleDelete(d.id, e)}
                             canDelete={canDelete(doc)}
                             onSubmitForApproval={(e, d) => handleSubmitForApproval(d.id, e)}
-                            canSubmit={canUpload}
-                            onAddToCabinet={cabinets.length > 0 ? (e, d) => {
+                            canSubmit={canSubmit(doc)}
+                            onAddToCabinet={cabinets.length > 0 && canDelete(doc) ? (e, d) => {
                                 e.stopPropagation();
                                 setSelectedDoc(d);
                                 setSelectedCabinetId(d.cabinet_id ? d.cabinet_id.toString() : "");

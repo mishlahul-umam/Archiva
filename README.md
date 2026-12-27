@@ -18,6 +18,22 @@ Archiva turns uploaded files into searchable, classified records. It extracts te
 | Users and groups | User management with five roles: SuperAdmin, Admin, DocumentManager, Reviewer and Viewer. |
 | Dashboard | Totals, pending approvals, documents processed today and storage usage at a glance. |
 
+### Roles and permissions
+
+| Action | SuperAdmin | Admin | DocumentManager | Reviewer | Viewer |
+|---|---|---|---|---|---|
+| View, search and download documents; browse cabinets | yes | yes | yes | yes | yes |
+| Upload documents | yes | yes | yes | no | no |
+| Delete a document | any | any | own | no | no |
+| Create, rename and delete cabinets | yes | yes | yes | no | no |
+| Add a document to a cabinet or remove it | any | any | own | no | no |
+| Submit a document for approval | any | any | own | own | own |
+| Approve or reject documents | yes | yes | no | yes | no |
+| Manage users (list, create, edit, delete) | yes | yes, except SuperAdmins | no | no | no |
+| Audit trail and compliance dashboard | yes | no | no | no | no |
+
+Files are served only through the authenticated download endpoint, which also writes the audit entry. Nobody can change their own role, and deactivated users can neither log in nor use an existing token.
+
 ## Tech stack
 
 | Layer | Technologies |
@@ -107,11 +123,13 @@ The API runs at `http://localhost:8000`, with interactive docs at `http://localh
 
 ```bash
 cd backend
-pip install -r requirements-dev.txt
+pip install -r requirements-dev.txt   # with the virtual environment active
 python -m pytest -q
 ```
 
-The tests need neither a database nor Tesseract. They cover the OCR image preparation, what is stored for each kind of upload, the document analysis rules, and the checks on user emails.
+Without activating the environment, call its Python directly: `venv\Scripts\python -m pytest -q` on Windows, `venv/bin/python -m pytest -q` on macOS/Linux.
+
+The tests need neither a database nor Tesseract. They cover the OCR image preparation, what is stored for each kind of upload, the document analysis rules, the checks on user emails, and the access rules of every role.
 
 ### 2. Frontend
 
@@ -200,11 +218,10 @@ Settings live in `.env` at the repository root (see [`.env.example`](.env.exampl
 
 Archiva is an actively evolving portfolio project. Planned improvements:
 
-- Stricter role-based access control and workflow state checks
-- Authenticated file downloads instead of public static serving
+- Workflow state checks (approve and reject currently ignore the status of the document)
 - A central API client and shared UI components
 - Continuous integration and a production deployment guide (HTTPS)
-- Automated tests for the API endpoints and the frontend (the OCR and analysis code already has a pytest suite)
+- Automated tests for the frontend and for the API over HTTP (the OCR, analysis and access-control logic already has a pytest suite)
 - Richer document analysis: structured fields for receipts and invoices (vendor, date, total)
 
 ## License

@@ -2,16 +2,19 @@ from pydantic import BaseModel, EmailStr
 from typing import Optional
 from datetime import datetime
 
+from models import UserRole
+
 class UserBase(BaseModel):
     username: str
     email: str  # Validated on input only: a stored address must never make a response fail
     first_name: Optional[str] = None
     last_name: Optional[str] = None
-    role: Optional[str] = "Viewer"
+    role: Optional[str] = "Viewer"  # Also validated on input only
 
 class UserCreate(UserBase):
     email: EmailStr
     password: str
+    role: UserRole = UserRole.VIEWER
 
 class UserUpdate(BaseModel):
     username: Optional[str] = None
@@ -19,7 +22,7 @@ class UserUpdate(BaseModel):
     first_name: Optional[str] = None
     last_name: Optional[str] = None
     password: Optional[str] = None
-    role: Optional[str] = None
+    role: Optional[UserRole] = None
 
 class UserLogin(BaseModel):
     username: str

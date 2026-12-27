@@ -105,14 +105,15 @@ async def submit_for_approval(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
-    # Only Owner or Admin/Manager can submit
-    # Usually owner submits their draft
-    
     result = await db.execute(select(Document).where(Document.id == doc_id))
     document = result.scalars().first()
     if not document:
         raise HTTPException(status_code=404, detail="Document not found")
-        
+
+    # Only the owner, SuperAdmin or Admin can submit. Usually the owner submits their draft.
+    if document.owner_id != current_user.id and current_user.role not in [UserRole.SUPERADMIN, UserRole.ADMIN]:
+        raise HTTPException(status_code=403, detail="Not authorized to submit this document")
+
     if document.status != DocumentStatus.DRAFT:
          raise HTTPException(status_code=400, detail="Document is not in draft status")
 

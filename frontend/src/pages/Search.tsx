@@ -133,11 +133,12 @@ export function Search() {
       }
   }
 
+  // Also decides who can move the document to a cabinet: the server has one rule for both
   const canDelete = (doc: Document) => {
       if (!user || !user.role) return false;
       const role = String(user.role).toLowerCase();
       if (['superadmin', 'admin'].includes(role)) return true;
-      if (role === 'document_manager' && user.id === doc.owner_id) return true;
+      if (role === 'documentmanager' && user.id === doc.owner_id) return true;
       return false;
   };
   
@@ -182,9 +183,9 @@ export function Search() {
           setShowCabinetModal(false);
           // Refresh search results to update cabinet status
           handleSearch();
-      } catch (err) {
+      } catch (err: any) {
           console.error("Failed to update cabinet", err);
-          alert("Failed to update cabinet");
+          alert(err.response?.data?.detail || "Failed to update cabinet");
       }
   };
 
@@ -301,7 +302,7 @@ export function Search() {
                                               onDownload={(e, d) => handleDownload(e, d.id, d.filename)}
                                               onDelete={(e, d) => handleDelete(d.id, e)}
                                               canDelete={canDelete(doc)}
-                                              onAddToCabinet={handleAddToCabinet}
+                                              onAddToCabinet={canDelete(doc) ? handleAddToCabinet : undefined}
                                               onViewCabinet={(e, d) => navigate(`/cabinets?id=${d.cabinet_id}`)}
                                           />
                                       </div>

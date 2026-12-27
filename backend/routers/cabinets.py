@@ -11,12 +11,26 @@ from routers.auth import get_current_user
 
 router = APIRouter(prefix="/cabinets", tags=["Cabinets"])
 
+def check_can_manage_cabinets(user: User):
+    if user.role not in [UserRole.SUPERADMIN, UserRole.ADMIN, UserRole.DOCUMENT_MANAGER]:
+        raise HTTPException(status_code=403, detail="Not authorized to manage cabinets")
+
+def check_can_move_document(user: User, document: Document):
+    """Same rule as in delete_document: Admins can move any document, a DocumentManager only their own."""
+    if user.role in [UserRole.SUPERADMIN, UserRole.ADMIN]:
+        return
+    if user.role == UserRole.DOCUMENT_MANAGER and document.owner_id == user.id:
+        return
+    raise HTTPException(status_code=403, detail="Not authorized to change the cabinet of this document")
+
 @router.post("/", response_model=CabinetResponse)
 async def create_cabinet(
     cabinet: CabinetCreate,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
+    check_can_manage_cabinets(current_user)
+
     new_cabinet = Cabinet(
         name=cabinet.name,
         parent_id=cabinet.parent_id,
@@ -76,6 +90,8 @@ async def update_cabinet(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
+    check_can_manage_cabinets(current_user)
+
     result = await db.execute(select(Cabinet).where(Cabinet.id == cabinet_id))
     cabinet = result.scalars().first()
     if not cabinet:
@@ -99,6 +115,8 @@ async def delete_cabinet(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
+    check_can_manage_cabinets(current_user)
+
     result = await db.execute(select(Cabinet).where(Cabinet.id == cabinet_id))
     cabinet = result.scalars().first()
     if not cabinet:
@@ -131,6 +149,8 @@ async def add_document_to_cabinet(
     if not document:
         raise HTTPException(status_code=404, detail="Document not found")
     
+    check_can_move_document(current_user, document)
+
     # Update document's cabinet_id (Move if already in another cabinet)
     document.cabinet_id = cabinet_id
     await db.commit()
@@ -151,6 +171,8 @@ async def remove_document_from_cabinet(
     if not document:
         raise HTTPException(status_code=404, detail="Document not found")
         
+    check_can_move_document(current_user, document)
+
     if document.cabinet_id == cabinet_id:
         document.cabinet_id = None
         await db.commit()

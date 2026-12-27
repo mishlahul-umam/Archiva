@@ -41,13 +41,14 @@ interface CabinetNodeProps {
     cabinet: Cabinet;
     level?: number;
     selectedCabinetId: number | null;
+    canManage: boolean;
     onSelect: (id: number) => void;
     onAdd: (id: number) => void;
     onEdit: (id: number, name: string) => void;
     onDelete: (id: number) => void;
 }
 
-const CabinetNode = ({ cabinet, level = 0, selectedCabinetId, onSelect, onAdd, onEdit, onDelete }: CabinetNodeProps) => {
+const CabinetNode = ({ cabinet, level = 0, selectedCabinetId, canManage, onSelect, onAdd, onEdit, onDelete }: CabinetNodeProps) => {
     const [expanded, setExpanded] = useState(false);
     const isSelected = selectedCabinetId === cabinet.id;
 
@@ -74,7 +75,7 @@ const CabinetNode = ({ cabinet, level = 0, selectedCabinetId, onSelect, onAdd, o
                 
                 <span className="flex-1 truncate text-sm">{cabinet.name}</span>
                 
-                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100">
+                {canManage && <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100">
                     <button 
                         onClick={(e) => {
                             e.stopPropagation();
@@ -105,7 +106,7 @@ const CabinetNode = ({ cabinet, level = 0, selectedCabinetId, onSelect, onAdd, o
                     >
                         <Trash2 className="w-3 h-3" />
                     </button>
-                </div>
+                </div>}
             </div>
             
             {expanded && cabinet.children.map(child => (
@@ -114,6 +115,7 @@ const CabinetNode = ({ cabinet, level = 0, selectedCabinetId, onSelect, onAdd, o
                     cabinet={child} 
                     level={level + 1}
                     selectedCabinetId={selectedCabinetId}
+                    canManage={canManage}
                     onSelect={onSelect}
                     onAdd={onAdd}
                     onEdit={onEdit}
@@ -326,17 +328,19 @@ export function Cabinets() {
             setShowMoveModal(false);
             setMovingDoc(null);
             if (selectedCabinetId) fetchDocuments(selectedCabinetId);
-        } catch (err) {
+        } catch (err: any) {
             console.error("Failed to move document", err);
-            alert("Failed to move document");
+            alert(err.response?.data?.detail || "Failed to move document");
         }
     }
 
+    const canManageCabinets = user?.role === 'SuperAdmin' || user?.role === 'Admin' || user?.role === 'DocumentManager';
+    // Also decides who can move the document to a cabinet: the server has one rule for both
     const canDelete = (doc: Document) => {
       if (!user || !user.role) return false;
       const role = String(user.role).toLowerCase();
       if (['superadmin', 'admin'].includes(role)) return true;
-      if (role === 'document_manager' && user.id === doc.owner_id) return true;
+      if (role === 'documentmanager' && user.id === doc.owner_id) return true;
       return false;
     };
 
@@ -349,7 +353,7 @@ export function Cabinets() {
                         <Folder className="w-5 h-5 text-accent" />
                         Cabinets
                     </h3>
-                    <button 
+                    {canManageCabinets && <button
                         onClick={() => {
                             setModalMode('create');
                             setParentId(null);
@@ -360,7 +364,7 @@ export function Cabinets() {
                         title="New Root Cabinet"
                     >
                         <Plus className="w-4 h-4" />
-                    </button>
+                    </button>}
                 </div>
                 <div className="flex-1 overflow-y-auto p-2 space-y-0.5 group">
                     {cabinets.map(cabinet => (
@@ -368,6 +372,7 @@ export function Cabinets() {
                             key={cabinet.id} 
                             cabinet={cabinet} 
                             selectedCabinetId={selectedCabinetId}
+                            canManage={canManageCabinets}
                             onSelect={(id) => setSelectedCabinetId(id)}
                             onAdd={(id) => {
                                 setModalMode('create');
@@ -386,7 +391,7 @@ export function Cabinets() {
                     ))}
                     {cabinets.length === 0 && (
                         <div className="text-center p-8 text-muted text-sm">
-                            No cabinets yet. Create one!
+                            No cabinets yet.{canManageCabinets && ' Create one!'}
                         </div>
                     )}
                 </div>
@@ -438,7 +443,7 @@ export function Cabinets() {
                                                       onDownload={handleDownload}
                                                       onDelete={(e, d) => handleDeleteDocument(d.id, e)}
                                                       canDelete={canDelete(doc)}
-                                                      onAddToCabinet={handleMoveCabinet} // Reusing "AddToCabinet" prop for "Move Cabinet" label logic in component if needed, or we just pass the handler.
+                                                      onAddToCabinet={canDelete(doc) ? handleMoveCabinet : undefined} // Reusing "AddToCabinet" prop for "Move Cabinet" label logic in component if needed, or we just pass the handler.
                                                       // Wait, DocumentActions component needs to be smart enough to show "Move" vs "Add".
                                                       // Or we just pass the same handler and let the modal handle it?
                                                       // The user requested "Move Cabinet" specifically.

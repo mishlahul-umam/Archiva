@@ -38,7 +38,7 @@ async def get_current_user(token: Annotated[str, Depends(oauth2_scheme)], db: As
     
     result = await db.execute(select(User).where(User.username == username))
     user = result.scalars().first()
-    if user is None:
+    if user is None or not user.is_active:
         raise credentials_exception
     return user
 
@@ -62,6 +62,10 @@ async def login_for_access_token(
             detail="Incorrect username or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+    # Checked after the password, so that the state is not revealed to someone who does not know it
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="User is inactive")
     
     access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = create_access_token(
@@ -87,6 +91,10 @@ async def create_user(
     if current_user.role not in ["SuperAdmin", "Admin"]:
         raise HTTPException(status_code=403, detail="Not authorized to create users")
 
+    # Admin cannot create SuperAdmin
+    if current_user.role == "Admin" and user.role == "SuperAdmin":
+        raise HTTPException(status_code=403, detail="Admins cannot create Super Admins")
+
     result = await db.execute(select(User).where(User.username == user.username))
     db_user = result.scalars().first()
     if db_user:
@@ -101,7 +109,7 @@ async def create_user(
         first_name=user.first_name,
         last_name=user.last_name,
         hashed_password=hashed_password,
-        role=user.role
+        role=user.role.value
     )
     db.add(new_user)
     await log_action(db, current_user.id, "CREATE_USER", f"Created user {user.username}")
@@ -120,6 +128,9 @@ async def list_users(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
+    if current_user.role not in ["SuperAdmin", "Admin"]:
+        raise HTTPException(status_code=403, detail="Not authorized to list users")
+
     result = await db.execute(select(User).order_by(User.id.asc()).offset(skip).limit(limit))
     users = result.scalars().all()
     return users
@@ -139,7 +150,18 @@ async def update_user(
     user = result.scalars().first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    
+
+    # Admin cannot update SuperAdmin
+    if current_user.role == "Admin" and user.role == "SuperAdmin":
+        raise HTTPException(status_code=403, detail="Admins cannot update Super Admins")
+
+    # Checked before any field is changed. Sending the current role again is not a change.
+    if user_update.role and user_update.role != user.role:
+        if current_user.id == user_id:
+            raise HTTPException(status_code=403, detail="Cannot change your own role")
+        if current_user.role == "Admin" and user_update.role == "SuperAdmin":
+            raise HTTPException(status_code=403, detail="Admins cannot assign the Super Admin role")
+
     # Handle username update
     if user_update.username and user_update.username != user.username:
         # Check uniqueness
@@ -159,18 +181,8 @@ async def update_user(
         user.last_name = user_update.last_name
     if user_update.password:
         user.hashed_password = get_password_hash(user_update.password)
-    
-    # Only admin can change role
     if user_update.role:
-        if current_user.role in ["SuperAdmin", "Admin"]:
-             user.role = user_update.role
-        elif current_user.role not in ["SuperAdmin", "Admin"]:
-             # If non-admin tries to change role, ignore it or raise error?
-             # Let's ignore it silently or raise 403 if they explicitly try? 
-             # Usually safer to just ignore if it's self-update, but for clarity let's raise if they try.
-             # But Frontend might send it. Let's just check if it's different.
-             if user.role != user_update.role:
-                 raise HTTPException(status_code=403, detail="Not authorized to change role")
+        user.role = user_update.role.value
     
     await log_action(db, current_user.id, "UPDATE_USER", f"Updated user {user_id} ({user.username})")
     await db.commit()
