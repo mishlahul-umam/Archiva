@@ -61,7 +61,7 @@ Users are never deleted. Deactivating one keeps their documents, cabinets and au
                           Classification, summary, entities, tags
 ```
 
-Upload flow: the file is stored in `backend/uploads/` and a record is created. A background task then runs OCR and the analysis engine, and saves the results (`ocr_content` and `ai_metadata`) to the document row.
+Upload flow: the file is stored in `backend/uploads/` under a random name (the original name is kept in the record and used for downloads), and files larger than `MAX_UPLOAD_MB` are refused. A record is created, then a background task runs OCR and the analysis engine, and saves the results (`ocr_content` and `ai_metadata`) to the document row.
 
 ## Project structure
 
@@ -119,7 +119,7 @@ uvicorn main:app --reload
 
 The API runs at `http://localhost:8000`, with interactive docs at `http://localhost:8000/docs`.
 
-`create_default_admin.py` creates a `SuperAdmin` user named `admin` with the password `admin`. This is for local development only: change the password right after the first login, or use `create_superuser.py` to choose your own credentials (the password needs at least 8 characters).
+`create_default_admin.py` creates a `SuperAdmin` user named `admin` with a random password, printed once when the script runs. Change it right after the first login, or use `create_superuser.py` to choose your own credentials (the password needs at least 8 characters). Both scripts need a valid `SECRET_KEY`.
 
 #### Run the tests
 
@@ -131,7 +131,7 @@ python -m pytest -q
 
 Without activating the environment, call its Python directly: `venv\Scripts\python -m pytest -q` on Windows, `venv/bin/python -m pytest -q` on macOS/Linux.
 
-The tests need neither a database nor Tesseract. They cover the OCR image preparation, what is stored for each kind of upload, the document analysis rules, the checks on user emails, the access rules of every role, the account and token rules, and the approval workflow.
+The tests need neither a database nor Tesseract. They cover the OCR image preparation, what is stored for each kind of upload, the document analysis rules, the checks on user emails, the access rules of every role, the account and token rules, the approval workflow, the upload rules and the checks on the startup settings.
 
 ### 2. Frontend
 
@@ -182,9 +182,10 @@ Settings live in `backend/.env` (see [`backend/.env.example`](backend/.env.examp
 | Variable | Description |
 |---|---|
 | `DATABASE_URL` | PostgreSQL connection string (`postgresql+asyncpg://user:password@host:port/dbname`) |
-| `SECRET_KEY` | Secret used to sign JWT tokens. Use a long random value. |
-| `ALGORITHM` | JWT signing algorithm (`HS256`) |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | Token lifetime in minutes (`30`) |
+| `SECRET_KEY` | Secret used to sign JWT tokens: a random value of at least 32 characters. The backend refuses to start with a shorter one, or with the placeholder of `.env.example`. |
+| `ALGORITHM` | JWT signing algorithm: `HS256` (default), `HS384` or `HS512` |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | Token lifetime in minutes, an integer of at least 1 (default `30`) |
+| `MAX_UPLOAD_MB` | Optional. Largest upload in MB (default `100`). In the Docker setup nginx has its own limit, `client_max_body_size` in `frontend/nginx.conf`: raise both together. |
 | `CORS_ORIGINS` | Optional. Comma-separated frontend origins allowed to call the API (default `http://localhost:5173`). |
 | `SQL_ECHO` | Optional. `true` logs every SQL statement with its parameters (default `false`). Debugging only. |
 | `OCR_LANGS` | Optional. Tesseract languages joined with `+` (default `ind+eng`). Languages that are not installed are skipped with a warning; if none is left, English is used. |
@@ -208,7 +209,8 @@ Settings live in `.env` at the repository root (see [`.env.example`](.env.exampl
 | Variable | Description |
 |---|---|
 | `POSTGRES_PASSWORD` | Required. Database password; use URL-safe characters only (letters, digits, `-`, `_`). |
-| `SECRET_KEY` | Required. Secret used to sign JWT tokens. Use a long random value. |
+| `SECRET_KEY` | Required. Secret used to sign JWT tokens: a random value of at least 32 characters, or the backend refuses to start. |
+| `MAX_UPLOAD_MB` | Largest upload in MB (default `100`). nginx has its own limit, `client_max_body_size` in `frontend/nginx.conf`: raise both together, then rebuild. |
 | `POSTGRES_DB`, `POSTGRES_USER` | Database and user created on the first start (default `archiva`) |
 | `WEB_BIND` | Address the app listens on (default `127.0.0.1`; `0.0.0.0` exposes it to the network) |
 | `WEB_PORT` | Port of the app (default `8080`) |

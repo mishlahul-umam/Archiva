@@ -4,11 +4,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy import or_
 from typing import List, Optional
-import shutil
 import os
-from datetime import datetime
+import re
 import asyncio
 import io
+from contextlib import suppress
+from uuid import uuid4
 
 # OCR Imports
 import pytesseract
@@ -21,6 +22,7 @@ try:
 except ImportError:
     from typing_extensions import Annotated
 
+from auth import check_positive_integer
 from database import get_db, AsyncSessionLocal
 from models import Document, User, DocumentStatus, UserRole
 from schemas_doc_group import DocumentResponse
@@ -32,6 +34,8 @@ from services.ocr_service import image_to_text
 router = APIRouter(tags=["Documents"])
 
 UPLOAD_DIR = "uploads"
+MAX_UPLOAD_MB = check_positive_integer("MAX_UPLOAD_MB", os.getenv("MAX_UPLOAD_MB"), default=100)
+MB = 1024 * 1024  # The same as "m" in frontend/nginx.conf
 
 # Helper to check if Tesseract is available
 def is_tesseract_installed():
@@ -132,6 +136,35 @@ async def process_ocr(document_id: int, file_path: str):
             await session.commit()
             print(f"OCR & AI processed for document {document_id}")
 
+MAX_FILENAME_LENGTH = 150
+
+def split_extension(filename: str) -> tuple:
+    """Like os.path.splitext, but only a short suffix of letters and digits counts as an extension."""
+    stem, extension = os.path.splitext(filename)
+    return (stem, extension) if re.fullmatch(r"\.[a-z0-9]{1,10}", extension.lower()) else (filename, "")
+
+def sanitize_filename(filename: Optional[str]) -> str:
+    """Return the name to show, search and download. A client can send any text, or no name (None)."""
+    filename = re.split(r"[/\\]", filename or "")[-1]
+    filename = re.sub(r"[\x00-\x1f\x7f-\x9f]", "", filename).strip()  # Control characters
+    if not filename.strip("."):
+        return "file"
+    stem, extension = split_extension(filename)
+    return stem[:MAX_FILENAME_LENGTH - len(extension)] + extension
+
+async def save_upload(file: UploadFile, file_path: str) -> int:
+    """Write the upload to file_path and return its size. If it is refused, the caller removes the file."""
+    size = 0
+    with open(file_path, "wb") as buffer:
+        while chunk := await file.read(MB):
+            size += len(chunk)
+            if size > MAX_UPLOAD_MB * MB:
+                raise HTTPException(status_code=413, detail=f"File is too large (limit {MAX_UPLOAD_MB} MB)")
+            buffer.write(chunk)
+    if size == 0:
+        raise HTTPException(status_code=400, detail="File is empty")
+    return size
+
 @router.post("/documents", response_model=DocumentResponse)
 async def upload_document(
     title: str = Form(...),
@@ -151,29 +184,32 @@ async def upload_document(
     if not os.path.exists(UPLOAD_DIR):
         os.makedirs(UPLOAD_DIR)
 
-    # Save file
-    timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
-    filename = f"{timestamp}_{file.filename}"
-    file_path = os.path.join(UPLOAD_DIR, filename)
-    
-    with open(file_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
-    
-    file_size = os.path.getsize(file_path)
+    # Save file. The path is random: names are chosen by the client, and are not unique.
+    filename = sanitize_filename(file.filename)
+    file_path = os.path.join(UPLOAD_DIR, uuid4().hex + split_extension(filename)[1].lower())
 
-    new_doc = Document(
-        title=title,
-        filename=filename,
-        file_path=file_path,
-        file_type=file.content_type or "unknown",
-        file_size=file_size,
-        owner_id=current_user.id,
-        status=DocumentStatus.DRAFT
-    )
-    
-    db.add(new_doc)
-    await log_action(db, current_user.id, "UPLOAD", f"Uploaded document: {filename}")
-    await db.commit()
+    try:
+        file_size = await save_upload(file, file_path)
+
+        new_doc = Document(
+            title=title,
+            filename=filename,
+            file_path=file_path,
+            file_type=file.content_type or "unknown",
+            file_size=file_size,
+            owner_id=current_user.id,
+            status=DocumentStatus.DRAFT
+        )
+
+        db.add(new_doc)
+        await log_action(db, current_user.id, "UPLOAD", f"Uploaded document: {filename}")
+        await db.commit()
+    except BaseException:  # Not only Exception: a cancelled request must not leave a file either
+        with suppress(FileNotFoundError):  # When open() failed, there is no file
+            os.remove(file_path)
+        raise
+
+    # Outside the try: the document exists now, so it must keep its file whatever happens next
     await db.refresh(new_doc)
     
     # Trigger Background OCR

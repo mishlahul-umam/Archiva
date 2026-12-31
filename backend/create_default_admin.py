@@ -1,4 +1,5 @@
 import asyncio
+import secrets
 from database import AsyncSessionLocal
 from models import User
 from auth import get_password_hash
@@ -12,7 +13,8 @@ async def create_default_admin():
             print("Admin user already exists.")
             return
 
-        hashed_password = get_password_hash("admin")
+        password = secrets.token_urlsafe(12)
+        hashed_password = get_password_hash(password)
         
         new_user = User(
             username="admin",
@@ -26,7 +28,8 @@ async def create_default_admin():
         await session.commit()
         print("Default Superuser created!")
         print("Username: admin")
-        print("Password: admin")
+        print(f"Password: {password}")
+        print("Change this password after the first login. It is not shown again.")
 
 if __name__ == "__main__":
     asyncio.run(create_default_admin())

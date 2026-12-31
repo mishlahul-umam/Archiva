@@ -11,8 +11,6 @@ from fastapi import HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
 from passlib.context import CryptContext
 from sqlalchemy import create_engine, select
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import Session
 
 from auth import create_access_token, get_password_hash, verify_password
@@ -52,12 +50,6 @@ ANOTHERS = len(USERS)  # The document of "other Admin"
 FILLED, EMPTY = 1, 2  # Cabinet ids
 UNKNOWN = 99  # No user and no document has this id
 PASSWORD = "rahasia-123"
-
-
-@compiles(JSONB, "sqlite")
-def jsonb_in_sqlite(*args, **kwargs):
-    """Documents have a JSONB column, which SQLAlchemy 2.0 cannot create in SQLite."""
-    return "JSON"
 
 
 @pytest.fixture
@@ -238,25 +230,17 @@ def test_everyone_can_change_the_other_fields_of_their_own_account(db, role):
 
 # --- inactive users ---
 
-@pytest.fixture
-def token_settings(monkeypatch):
-    """routers.auth imports the settings by name, so they have to be set there as well."""
-    for module in ("auth", "routers.auth"):
-        monkeypatch.setattr(f"{module}.SECRET_KEY", "a-key-that-only-the-tests-use")
-        monkeypatch.setattr(f"{module}.ALGORITHM", "HS256")
-
-
 def login(db, password=PASSWORD):
     form = OAuth2PasswordRequestForm(username="Viewer", password=password)
     return asyncio.run(auth.login_for_access_token(form, db))["access_token"]
 
 
-def test_active_user_can_log_in_and_use_the_token(db, token_settings):
+def test_active_user_can_log_in_and_use_the_token(db):
     token = login(db)
     assert asyncio.run(auth.get_current_user(token, db)) is account(db, "Viewer")
 
 
-def test_inactive_user_cannot_log_in(db, token_settings):
+def test_inactive_user_cannot_log_in(db):
     account(db, "Viewer").is_active = False
     with pytest.raises(HTTPException) as refused:
         login(db)
@@ -270,7 +254,7 @@ def test_wrong_password_does_not_reveal_that_the_user_is_inactive(db):
     assert (refused.value.status_code, refused.value.detail) == (401, "Incorrect username or password")
 
 
-def test_token_stops_working_when_the_user_becomes_inactive(db, token_settings):
+def test_token_stops_working_when_the_user_becomes_inactive(db):
     token = login(db)
     account(db, "Viewer").is_active = False
     with pytest.raises(HTTPException) as refused:
@@ -286,13 +270,13 @@ def rename(db, username, new_username):
     return asyncio.run(auth.update_user(user.id, UserUpdate(username=new_username), user, db))
 
 
-def test_token_keeps_working_after_its_owner_is_renamed(db, token_settings):
+def test_token_keeps_working_after_its_owner_is_renamed(db):
     token = login(db)
     viewer = rename(db, "Viewer", "budi")
     assert asyncio.run(auth.get_current_user(token, db)) is viewer
 
 
-def test_token_never_opens_the_account_that_took_the_former_username(db, token_settings):
+def test_token_never_opens_the_account_that_took_the_former_username(db):
     token = login(db)
     viewer = rename(db, "Viewer", "budi")
     rename(db, "Admin", "Viewer")
@@ -307,7 +291,7 @@ def test_token_never_opens_the_account_that_took_the_former_username(db, token_s
     {"id": True},  # Equal to 1 in Python, the id of the SuperAdmin
     {"id": UNKNOWN},
 ], ids=str)
-def test_token_without_the_id_of_a_user_is_refused(db, token_settings, claims):
+def test_token_without_the_id_of_a_user_is_refused(db, claims):
     token = create_access_token({"sub": "Viewer", "role": "Viewer", **claims})
     with pytest.raises(HTTPException) as refused:
         asyncio.run(auth.get_current_user(token, db))
@@ -400,7 +384,7 @@ def test_other_changes_in_the_same_request_are_logged_as_well(db, audit_log):
     assert [action for _, action, _ in audit_log()] == ["DEACTIVATE_USER", "UPDATE_USER"]
 
 
-def test_user_is_locked_out_until_reactivated(db, token_settings):
+def test_user_is_locked_out_until_reactivated(db):
     token = login(db)
     deactivate(db, "Viewer")
     with pytest.raises(HTTPException) as refused:

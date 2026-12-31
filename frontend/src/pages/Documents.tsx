@@ -5,6 +5,7 @@ import React, { useCallback, useState, useEffect } from 'react';
   import axios from 'axios';
   import { useAuth } from '../context/AuthContext';
   import { DocumentActions } from '../components/DocumentActions';
+  import { getApiError } from '../utils/apiError';
   import { useNavigate } from 'react-router-dom'; // Import useNavigate
 
   interface Document {
@@ -122,7 +123,7 @@ import React, { useCallback, useState, useEffect } from 'react';
       fetchDocuments();
     } catch (error) {
       console.error("Upload failed", error);
-      alert("Upload failed. You may not have permission.");
+      alert(getApiError(error, "Upload failed."));
     } finally {
       setUploading(false);
     }
