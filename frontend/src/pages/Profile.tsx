@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { User, Save, Loader2, KeyRound, Edit2, X } from 'lucide-react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
+import { getApiError } from '../utils/apiError';
 
 export function Profile() {
   const { token, refreshUser } = useAuth();
@@ -87,8 +88,8 @@ export function Profile() {
           // Refresh profile data to ensure we have the latest
           fetchProfile();
           refreshUser(); // The sidebar shows the username
-      } catch (err: any) {
-          setError(err.response?.data?.detail || "Failed to update profile");
+      } catch (err) {
+          setError(getApiError(err, "Failed to update profile"));
       } finally {
           setLoading(false);
       }

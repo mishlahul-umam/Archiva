@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Users as UsersIcon, Plus, MoreVertical, Shield, X, Loader2, CheckCircle2, AlertCircle, Eye, EyeOff, Edit, UserCheck, UserX } from 'lucide-react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
+import { getApiError } from '../utils/apiError';
 import { format } from 'date-fns';
 import { clsx } from 'clsx';
 
@@ -173,8 +174,8 @@ export function Users() {
           setShowAddUserModal(false);
           resetForm();
           fetchData(); 
-      } catch (err: any) {
-          setError(err.response?.data?.detail || "Failed to create user");
+      } catch (err) {
+          setError(getApiError(err, "Failed to create user"));
       } finally {
           setLoading(false);
       }
@@ -219,8 +220,8 @@ export function Users() {
           setEditingUser(null);
           resetForm();
           fetchData();
-      } catch (err: any) {
-          setError(err.response?.data?.detail || "Failed to update user");
+      } catch (err) {
+          setError(getApiError(err, "Failed to update user"));
       } finally {
           setLoading(false);
       }
@@ -254,8 +255,8 @@ export function Users() {
           }
           fetchData();
           setActiveActionMenu(null);
-      } catch (err: any) {
-          alert(err.response?.data?.detail || `Failed to ${user.is_active ? 'deactivate' : 'reactivate'} user`);
+      } catch (err) {
+          alert(getApiError(err, `Failed to ${user.is_active ? 'deactivate' : 'reactivate'} user`));
       }
   };
 
