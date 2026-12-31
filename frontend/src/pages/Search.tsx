@@ -299,7 +299,7 @@ export function Search() {
                                           <DocumentActions 
                                               doc={doc}
                                               onViewOcr={handleViewOcr}
-                                              onDownload={(e, d) => handleDownload(e, d.id, d.filename)}
+                                              onDownload={handleDownload}
                                               onDelete={(e, d) => handleDelete(d.id, e)}
                                               canDelete={canDelete(doc)}
                                               onAddToCabinet={canDelete(doc) ? handleAddToCabinet : undefined}
