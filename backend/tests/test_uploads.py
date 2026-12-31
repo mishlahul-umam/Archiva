@@ -38,7 +38,13 @@ def db():
         async def refresh(instance):
             session.refresh(instance)
 
-        yield SimpleNamespace(add=session.add, commit=commit, refresh=refresh, session=session)
+        async def execute(statement):
+            return session.execute(statement)
+
+        async def delete(instance):
+            session.delete(instance)
+
+        yield SimpleNamespace(add=session.add, commit=commit, refresh=refresh, execute=execute, delete=delete, session=session)
     engine.dispose()
 
 
@@ -242,3 +248,74 @@ def test_file_stays_when_the_document_is_already_committed(db, upload):
         upload("contract.pdf")
     [document] = db.session.scalars(select(Document)).all()
     assert Path(document.file_path).exists()
+
+
+# --- DELETE /documents/{id} ---
+
+def delete(db, document, user=MANAGER):
+    return asyncio.run(documents.delete_document(document.id, user, db))
+
+
+def test_delete_removes_the_row_and_the_file_and_writes_the_audit_entry(db, folder, upload):
+    document = upload("contract.pdf")
+    assert delete(db, document) is None
+    assert list(folder.iterdir()) == []
+    assert db.session.scalars(select(Document)).all() == []
+    assert [entry.action for entry in db.session.scalars(select(AuditLog)).all()].count("DELETE") == 1
+
+
+def test_a_failed_commit_keeps_the_file_and_the_row(db, folder, upload):
+    document = upload("contract.pdf", b"content")
+    path = Path(document.file_path)
+
+    async def refuse():
+        raise ConnectionError
+
+    db.commit = refuse
+    with pytest.raises(ConnectionError):
+        delete(db, document)
+    db.session.rollback()  # What the server does when the request fails
+    assert path.read_bytes() == b"content"
+    assert len(db.session.scalars(select(Document)).all()) == 1
+
+
+def test_a_missing_file_does_not_fail_the_delete(db, upload):
+    document = upload("contract.pdf")
+    Path(document.file_path).unlink()
+    assert delete(db, document) is None
+    assert db.session.scalars(select(Document)).all() == []
+
+
+def test_a_file_that_cannot_be_removed_does_not_fail_the_delete(db, upload, monkeypatch):
+    document = upload("contract.pdf")
+    remove = os.remove
+
+    def refuse(path, *args, **kwargs):
+        if str(path) == document.file_path:
+            raise PermissionError(path)
+        remove(path, *args, **kwargs)
+
+    monkeypatch.setattr(documents.os, "remove", refuse)
+    assert delete(db, document) is None
+    assert db.session.scalars(select(Document)).all() == []
+
+
+@pytest.mark.parametrize("user", [
+    pytest.param(SimpleNamespace(id=1, role="Reviewer"), id="Reviewer, even as the owner"),
+    pytest.param(SimpleNamespace(id=1, role="Viewer"), id="Viewer, even as the owner"),
+    pytest.param(SimpleNamespace(id=2, role="DocumentManager"), id="DocumentManager, not the owner"),
+])
+def test_a_role_that_may_not_delete_changes_nothing(db, folder, upload, user):
+    document = upload("contract.pdf")
+    with pytest.raises(HTTPException) as error:
+        delete(db, document, user)
+    assert error.value.status_code == 403
+    assert len(list(folder.iterdir())) == 1
+    assert len(db.session.scalars(select(Document)).all()) == 1
+
+
+@pytest.mark.parametrize("role", ["Admin", "SuperAdmin"])
+def test_admins_delete_any_document(db, folder, upload, role):
+    document = upload("contract.pdf")
+    delete(db, document, SimpleNamespace(id=9, role=role))
+    assert list(folder.iterdir()) == []

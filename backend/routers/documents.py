@@ -318,14 +318,17 @@ async def delete_document(
     if not can_delete:
         raise HTTPException(status_code=403, detail="Not authorized to delete this document")
 
-    # Delete file from disk
-    if os.path.exists(document.file_path):
-        try:
-            os.remove(document.file_path)
-        except Exception as e:
-            print(f"Error deleting file: {e}")
-
+    # The row first: if the commit fails, the document must still have its file
+    file_path = document.file_path
     await db.delete(document)
     await log_action(db, current_user.id, "DELETE", f"Deleted document: {document.filename}")
     await db.commit()
+
+    # The document is gone now, so a file that cannot be removed does not fail the request
+    try:
+        os.remove(file_path)
+    except FileNotFoundError:
+        pass
+    except OSError as e:
+        print(f"Error deleting file: {e}")
     return None
