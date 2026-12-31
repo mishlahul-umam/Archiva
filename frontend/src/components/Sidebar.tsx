@@ -55,8 +55,8 @@ export function Sidebar() {
                   // Filter for pending documents. 
                   const pending = res.data.filter((d: any) => d.status === 'pending').length;
                   setPendingWorkflowCount(pending);
-              } catch (e) {
-                  // console.error("Failed to check workflow", e);
+              } catch {
+                  // The count is only a hint: a failed check keeps the old one and the next poll retries
               }
           }
 
@@ -75,8 +75,8 @@ export function Sidebar() {
                           setHasNewAudit(true);
                       }
                   }
-              } catch (e) {
-                  // console.error("Failed to check audit", e);
+              } catch {
+                  // The dot is only a hint: a failed check keeps it as it was and the next poll retries
               }
           }
       };
@@ -104,7 +104,9 @@ export function Sidebar() {
                       lastAuditIdRef.current = latestId;
                       localStorage.setItem('lastSeenAuditId', latestId.toString());
                   }
-              } catch(e) {}
+              } catch {
+                  // The last seen id stays as it was: the dot may show once more
+              }
            };
            updateLastSeen();
       }

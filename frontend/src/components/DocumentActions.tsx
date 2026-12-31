@@ -51,8 +51,10 @@ export const DocumentActions: React.FC<DocumentActionsProps> = ({
     setIsOpen(!isOpen);
   };
 
-  // Close menu when clicking outside or scrolling
+  // Close menu when clicking outside, scrolling or resizing. The listeners exist only while it is open.
   useEffect(() => {
+    if (!isOpen) return;
+
     const handleInteraction = (event: Event) => {
        if (
            buttonRef.current && 
@@ -62,17 +64,17 @@ export const DocumentActions: React.FC<DocumentActionsProps> = ({
           setIsOpen(false);
        }
     };
+    // One function for add and remove: removeEventListener only matches the same reference
+    const close = () => setIsOpen(false);
 
-    if (isOpen) {
-        document.addEventListener('mousedown', handleInteraction);
-        window.addEventListener('scroll', () => setIsOpen(false), true);
-        window.addEventListener('resize', () => setIsOpen(false));
-    }
-    
+    document.addEventListener('mousedown', handleInteraction);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+
     return () => {
       document.removeEventListener('mousedown', handleInteraction);
-      window.removeEventListener('scroll', () => setIsOpen(false), true);
-      window.removeEventListener('resize', () => setIsOpen(false));
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
     };
   }, [isOpen]);
 
