@@ -4,7 +4,7 @@ import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 
 export function Profile() {
-  const { token } = useAuth();
+  const { token, refreshUser } = useAuth();
   const [loading, setLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
   const [error, setError] = useState('');
@@ -86,6 +86,7 @@ export function Profile() {
           setIsEditing(false);
           // Refresh profile data to ensure we have the latest
           fetchProfile();
+          refreshUser(); // The sidebar shows the username
       } catch (err: any) {
           setError(err.response?.data?.detail || "Failed to update profile");
       } finally {
@@ -233,6 +234,7 @@ export function Profile() {
                                         value={formData.password}
                                         onChange={handleInputChange}
                                         placeholder="Leave blank to keep current"
+                                        minLength={8} // As in the API
                                         className="w-full bg-white/5 border border-white/10 rounded-xl py-2 px-4 text-white placeholder-muted/50 focus:outline-none focus:border-accent/50 transition-colors"
                                     />
                                 </div>

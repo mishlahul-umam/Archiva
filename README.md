@@ -29,10 +29,12 @@ Archiva turns uploaded files into searchable, classified records. It extracts te
 | Add a document to a cabinet or remove it | any | any | own | no | no |
 | Submit a document for approval | any | any | own | own | own |
 | Approve or reject documents | yes | yes | no | yes | no |
-| Manage users (list, create, edit, delete) | yes | yes, except SuperAdmins | no | no | no |
+| Manage users (list, create, edit, deactivate, reactivate) | yes | yes, except SuperAdmins | no | no | no |
 | Audit trail and compliance dashboard | yes | no | no | no | no |
 
-Files are served only through the authenticated download endpoint, which also writes the audit entry. Nobody can change their own role, and deactivated users can neither log in nor use an existing token.
+Files are served only through the authenticated download endpoint, which also writes the audit entry. Nobody can change their own role.
+
+Users are never deleted. Deactivating one keeps their documents, cabinets and audit history, and stops them from signing in or using a token they already hold; their username and email stay reserved, and an Admin or SuperAdmin can reactivate them. Tokens identify a user by id, so renaming a user does not sign them out. Passwords need at least 8 characters.
 
 ## Tech stack
 
@@ -129,7 +131,7 @@ python -m pytest -q
 
 Without activating the environment, call its Python directly: `venv\Scripts\python -m pytest -q` on Windows, `venv/bin/python -m pytest -q` on macOS/Linux.
 
-The tests need neither a database nor Tesseract. They cover the OCR image preparation, what is stored for each kind of upload, the document analysis rules, the checks on user emails, and the access rules of every role.
+The tests need neither a database nor Tesseract. They cover the OCR image preparation, what is stored for each kind of upload, the document analysis rules, the checks on user emails, the access rules of every role, the account and token rules, and the approval workflow.
 
 ### 2. Frontend
 
@@ -218,7 +220,7 @@ Settings live in `.env` at the repository root (see [`.env.example`](.env.exampl
 
 Archiva is an actively evolving portfolio project. Planned improvements:
 
-- Workflow state checks (approve and reject currently ignore the status of the document)
+- Token revocation (a token stays valid until it expires, even after a password change)
 - A central API client and shared UI components
 - Continuous integration and a production deployment guide (HTTPS)
 - Automated tests for the frontend and for the API over HTTP (the OCR, analysis and access-control logic already has a pytest suite)

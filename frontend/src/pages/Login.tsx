@@ -33,7 +33,9 @@ export function Login() {
       });
 
       if (!response.ok) {
-        throw new Error('Invalid username or password');
+        // 403: the password is right, and the server says why this account may not sign in
+        const answer = response.status === 403 ? await response.json() : null;
+        throw new Error(answer?.detail || 'Invalid username or password');
       }
 
       const data = await response.json();

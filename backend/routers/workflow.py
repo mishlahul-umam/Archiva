@@ -74,7 +74,10 @@ async def approve_document(
     document = result.scalars().first()
     if not document:
         raise HTTPException(status_code=404, detail="Document not found")
-    
+
+    if document.status != DocumentStatus.PENDING:
+        raise HTTPException(status_code=400, detail="Document is not pending approval")
+
     document.status = DocumentStatus.APPROVED
     await log_action(db, current_user.id, "APPROVE_DOCUMENT", f"Approved document {doc_id}")
     await db.commit()
@@ -93,7 +96,10 @@ async def reject_document(
     document = result.scalars().first()
     if not document:
         raise HTTPException(status_code=404, detail="Document not found")
-    
+
+    if document.status != DocumentStatus.PENDING:
+        raise HTTPException(status_code=400, detail="Document is not pending approval")
+
     document.status = DocumentStatus.REJECTED
     await log_action(db, current_user.id, "REJECT_DOCUMENT", f"Rejected document {doc_id}")
     await db.commit()

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Users as UsersIcon, Plus, MoreVertical, Shield, X, Loader2, CheckCircle2, AlertCircle, Eye, EyeOff, Edit, Trash2 } from 'lucide-react';
+import { Users as UsersIcon, Plus, MoreVertical, Shield, X, Loader2, CheckCircle2, AlertCircle, Eye, EyeOff, Edit, UserCheck, UserX } from 'lucide-react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { format } from 'date-fns';
@@ -240,17 +240,22 @@ export function Users() {
       setActiveActionMenu(null);
   };
 
-  const handleDeleteUser = async (userId: number) => {
-      if (!window.confirm("Are you sure you want to delete this user?")) return;
-      
+  const handleToggleActive = async (user: User) => {
+      if (user.is_active && !window.confirm(
+          `Deactivate ${user.username}? They can no longer sign in. Their documents and audit history are kept.`
+      )) return;
+
+      const config = { headers: { Authorization: `Bearer ${token}` } };
       try {
-          await axios.delete(`/users/${userId}`, {
-              headers: { Authorization: `Bearer ${token}` }
-          });
+          if (user.is_active) {
+              await axios.delete(`/users/${user.id}`, config);
+          } else {
+              await axios.put(`/users/${user.id}`, { is_active: true }, config);
+          }
           fetchData();
           setActiveActionMenu(null);
       } catch (err: any) {
-          alert(err.response?.data?.detail || "Failed to delete user");
+          alert(err.response?.data?.detail || `Failed to ${user.is_active ? 'deactivate' : 'reactivate'} user`);
       }
   };
 
@@ -335,6 +340,9 @@ export function Users() {
                         <div>
                             <p className="text-sm font-medium text-white">{user.username}</p>
                         </div>
+                        {!user.is_active && (
+                            <span className="px-2 py-1 rounded-md bg-red-500/10 text-red-400 text-xs font-medium">Inactive</span>
+                        )}
                         </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-muted">
@@ -379,11 +387,16 @@ export function Users() {
                                     Edit
                                 </button>
                                 <button 
-                                    onClick={() => handleDeleteUser(user.id)}
-                                    className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-colors text-left"
+                                    onClick={() => handleToggleActive(user)}
+                                    className={clsx(
+                                        "w-full flex items-center gap-2 px-3 py-2 text-sm transition-colors text-left",
+                                        user.is_active
+                                            ? "text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                                            : "text-green-400 hover:text-green-300 hover:bg-green-500/10"
+                                    )}
                                 >
-                                    <Trash2 className="w-3 h-3" />
-                                    Delete
+                                    {user.is_active ? <UserX className="w-3 h-3" /> : <UserCheck className="w-3 h-3" />}
+                                    {user.is_active ? 'Deactivate' : 'Reactivate'}
                                 </button>
                             </div>
                         )}

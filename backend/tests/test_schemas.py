@@ -1,4 +1,4 @@
-"""User schemas: email and role are validated when they come in, and returned the way they are stored."""
+"""User schemas: input is validated, and stored values are returned the way they are."""
 import pytest
 from pydantic import ValidationError
 
@@ -33,6 +33,22 @@ def test_input_must_have_a_valid_address(schema, other_fields):
     with pytest.raises(ValidationError) as rejected:
         schema(email="a@b.local", **other_fields)
     assert [error["loc"] for error in rejected.value.errors()] == [("email",)]
+
+
+PASSWORD_INPUTS = [(UserCreate, {"username": "budi", "email": "budi@example.com"}), (UserUpdate, {})]
+
+
+@pytest.mark.parametrize("schema, other_fields", PASSWORD_INPUTS)
+def test_password_of_8_characters_is_accepted(schema, other_fields):
+    assert schema(password="rahasia1", **other_fields).password == "rahasia1"
+
+
+@pytest.mark.parametrize("schema, other_fields", PASSWORD_INPUTS)
+@pytest.mark.parametrize("password", ["rahasia", ""])
+def test_shorter_password_is_rejected(schema, other_fields, password):
+    with pytest.raises(ValidationError) as rejected:
+        schema(password=password, **other_fields)
+    assert [error["loc"] for error in rejected.value.errors()] == [("password",)]
 
 
 @pytest.mark.parametrize("schema, other_fields, role", [

@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import axios from 'axios';
 import { jwtDecode } from 'jwt-decode';
 
 interface User {
@@ -13,6 +14,7 @@ interface AuthContextType {
   user: User | null;
   login: (token: string) => void;
   logout: () => void;
+  refreshUser: () => Promise<void>;
   isAuthenticated: boolean;
 }
 
@@ -21,6 +23,26 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(localStorage.getItem('token'));
   const [user, setUser] = useState<User | null>(null);
+
+  // The token keeps the username and role of the login, so the current ones come from the API
+  const refreshUser = async () => {
+    try {
+      const res = await axios.get('/users/me', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const { id, username, role } = res.data;
+      setUser(current => {
+        // A late answer, for someone who has signed out in the meantime
+        if (current?.id !== id) return current;
+        // Nothing new: a new object would run every effect that depends on the user again
+        if (current?.username === username && current?.role === role) return current;
+        return { id, username, role };
+      });
+    } catch (err) {
+      // After any other error the user stays as it is
+      if (axios.isAxiosError(err) && err.response?.status === 401) logout();
+    }
+  };
 
   useEffect(() => {
     if (token) {
@@ -41,6 +63,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               username: decoded.sub,
               role: decoded.role
           });
+          refreshUser();
       } catch (e) {
           console.error("Invalid token", e);
           setUser(null);
@@ -61,7 +84,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ token, user, login, logout, isAuthenticated: !!token }}>
+    <AuthContext.Provider value={{ token, user, login, logout, refreshUser, isAuthenticated: !!token }}>
       {children}
     </AuthContext.Provider>
   );

@@ -26,7 +26,7 @@ class DocumentResponse(DocumentBase):
     version: int
     ocr_content: Optional[str] = None
     ai_metadata: Optional[Dict[str, Any]] = None
-    owner_id: int
+    owner_id: Optional[int] = None  # NULL is allowed in the database, and must not break a whole list
     cabinet_id: Optional[int] = None
     created_at: datetime
     updated_at: Optional[datetime] = None

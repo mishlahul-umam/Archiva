@@ -30,13 +30,16 @@ async def get_current_user(token: Annotated[str, Depends(oauth2_scheme)], db: As
     )
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        username: str = payload.get("sub")
-        if username is None:
-            raise credentials_exception
     except JWTError:
         raise credentials_exception
-    
-    result = await db.execute(select(User).where(User.username == username))
+
+    # The id and not "sub": a username can change and be taken by someone else, an id is never reused.
+    # type() and not isinstance(): True is an int too, and equal to 1.
+    user_id = payload.get("id")
+    if type(user_id) is not int:
+        raise credentials_exception
+
+    result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalars().first()
     if user is None or not user.is_active:
         raise credentials_exception
@@ -135,6 +138,28 @@ async def list_users(
     users = result.scalars().all()
     return users
 
+async def deactivate(db: AsyncSession, current_user: User, user_id: int):
+    """DELETE and PUT with is_active false both come here, so that their rules cannot drift apart.
+    The row is kept: the documents, cabinets and audit entries of the user refer to it."""
+    if current_user.role not in ["SuperAdmin", "Admin"]:
+        raise HTTPException(status_code=403, detail="Not authorized to deactivate users")
+
+    if current_user.id == user_id:
+        raise HTTPException(status_code=400, detail="Cannot deactivate yourself")
+
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalars().first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Admin cannot deactivate SuperAdmin
+    if current_user.role == "Admin" and user.role == "SuperAdmin":
+        raise HTTPException(status_code=403, detail="Admins cannot deactivate Super Admins")
+
+    if user.is_active:
+        user.is_active = False
+        await log_action(db, current_user.id, "DEACTIVATE_USER", f"Deactivated user {user.username}")
+
 @router.put("/users/{user_id}", response_model=UserResponse)
 async def update_user(
     user_id: int,
@@ -162,6 +187,15 @@ async def update_user(
         if current_user.role == "Admin" and user_update.role == "SuperAdmin":
             raise HTTPException(status_code=403, detail="Admins cannot assign the Super Admin role")
 
+    if user_update.is_active is False:
+        # 403 as for the role. DELETE keeps its 400 for this.
+        if current_user.id == user_id:
+            raise HTTPException(status_code=403, detail="Cannot deactivate yourself")
+        await deactivate(db, current_user, user_id)
+    elif user_update.is_active and not user.is_active:
+        user.is_active = True
+        await log_action(db, current_user.id, "REACTIVATE_USER", f"Reactivated user {user.username}")
+
     # Handle username update
     if user_update.username and user_update.username != user.username:
         # Check uniqueness
@@ -184,33 +218,19 @@ async def update_user(
     if user_update.role:
         user.role = user_update.role.value
     
-    await log_action(db, current_user.id, "UPDATE_USER", f"Updated user {user_id} ({user.username})")
+    # Changing is_active has its own audit entries
+    if user_update.model_fields_set != {"is_active"}:
+        await log_action(db, current_user.id, "UPDATE_USER", f"Updated user {user_id} ({user.username})")
     await db.commit()
     await db.refresh(user)
     return user
 
 @router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_user(
+async def deactivate_user(
     user_id: int,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
-    if current_user.role not in ["SuperAdmin", "Admin"]:
-        raise HTTPException(status_code=403, detail="Not authorized to delete users")
-    
-    if current_user.id == user_id:
-        raise HTTPException(status_code=400, detail="Cannot delete yourself")
-
-    result = await db.execute(select(User).where(User.id == user_id))
-    user = result.scalars().first()
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-
-    # Admin cannot delete SuperAdmin
-    if current_user.role == "Admin" and user.role == "SuperAdmin":
-        raise HTTPException(status_code=403, detail="Admins cannot delete Super Admins")
-
-    await db.delete(user)
-    await log_action(db, current_user.id, "DELETE_USER", f"Deleted user {user.username}")
+    await deactivate(db, current_user, user_id)
     await db.commit()
     return None

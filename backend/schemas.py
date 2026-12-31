@@ -1,8 +1,10 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from typing import Optional
 from datetime import datetime
 
 from models import UserRole
+
+MIN_PASSWORD_LENGTH = 8  # The same as in create_superuser.py
 
 class UserBase(BaseModel):
     username: str
@@ -13,7 +15,7 @@ class UserBase(BaseModel):
 
 class UserCreate(UserBase):
     email: EmailStr
-    password: str
+    password: str = Field(min_length=MIN_PASSWORD_LENGTH)
     role: UserRole = UserRole.VIEWER
 
 class UserUpdate(BaseModel):
@@ -21,8 +23,9 @@ class UserUpdate(BaseModel):
     email: Optional[EmailStr] = None
     first_name: Optional[str] = None
     last_name: Optional[str] = None
-    password: Optional[str] = None
+    password: Optional[str] = Field(default=None, min_length=MIN_PASSWORD_LENGTH)
     role: Optional[UserRole] = None
+    is_active: Optional[bool] = None
 
 class UserLogin(BaseModel):
     username: str
