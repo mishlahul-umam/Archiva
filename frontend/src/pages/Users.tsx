@@ -598,7 +598,7 @@ export function Users() {
                         type="submit" 
                         disabled={
                             loading || 
-                            (formData.password && (passwordsMatch === false || passwordValid === false))
+                            (!!formData.password && (passwordsMatch === false || passwordValid === false))
                         }
                         className={clsx(
                             "w-full bg-accent text-primary font-bold py-3 rounded-xl flex items-center justify-center gap-2 hover:bg-accent/90 focus:ring-4 focus:ring-accent/20 transition-all mt-6",

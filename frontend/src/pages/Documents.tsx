@@ -1,6 +1,6 @@
 import React, { useCallback, useState, useEffect } from 'react';
   import { useDropzone } from 'react-dropzone';
-  import { FileText, Upload, Download, Eye, X, Trash2, Send } from 'lucide-react';
+  import { FileText, Upload, X } from 'lucide-react';
   import { format } from 'date-fns';
   import axios from 'axios';
   import { useAuth } from '../context/AuthContext';
@@ -256,7 +256,7 @@ import React, { useCallback, useState, useEffect } from 'react';
       }
   };
 
-  const handleDocumentClick = async (docId: number, filename: string, title: string) => {
+  const handleDocumentClick = async (docId: number, title: string) => {
       try {
           const response = await axios.get(`/documents/${docId}/download`, {
               headers: { Authorization: `Bearer ${token}` },
@@ -357,7 +357,7 @@ import React, { useCallback, useState, useEffect } from 'react';
                   <tr 
                     key={doc.id} 
                     className="hover:bg-white/5 transition-colors cursor-pointer"
-                    onClick={() => handleDocumentClick(doc.id, doc.filename, doc.title)}
+                    onClick={() => handleDocumentClick(doc.id, doc.title)}
                   >
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center gap-3">

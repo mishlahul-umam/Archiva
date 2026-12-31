@@ -7,7 +7,6 @@ from typing import List, Optional
 import os
 import re
 import asyncio
-import io
 from contextlib import suppress
 from uuid import uuid4
 
@@ -15,12 +14,6 @@ from uuid import uuid4
 import pytesseract
 from PIL import Image
 import pymupdf  # Import PyMuPDF
-
-# Backport for Python < 3.9
-try:
-    from typing import Annotated
-except ImportError:
-    from typing_extensions import Annotated
 
 from auth import check_positive_integer
 from database import get_db, AsyncSessionLocal

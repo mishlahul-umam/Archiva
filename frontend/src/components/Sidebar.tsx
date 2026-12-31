@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { NavLink, useNavigate, Link, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { 
@@ -11,8 +11,6 @@ import {
   Search,
   Activity,
   LogOut,
-  User,
-  KeyRound,
   ShieldCheck,
   Library
 } from 'lucide-react';

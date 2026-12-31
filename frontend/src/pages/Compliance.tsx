@@ -386,7 +386,7 @@ export function Compliance() {
                                                     onDelete={(e, d) => handleDelete(d.id, e)}
                                                     canDelete={true} // SuperAdmin
                                                     onAddToCabinet={handleAddToCabinet}
-                                                    onViewCabinet={(e, d) => navigate(`/cabinets?id=${d.cabinet_id}`)}
+                                                    onViewCabinet={(_e, d) => navigate(`/cabinets?id=${d.cabinet_id}`)}
                                                 />
                                               </div>
                                           </td>

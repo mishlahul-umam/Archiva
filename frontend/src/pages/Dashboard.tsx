@@ -88,7 +88,7 @@ export function Dashboard() {
 
   const storagePercentage = stats ? (stats.storage_usage.total_used / stats.storage_usage.total_limit) * 100 : 0;
 
-  const handleDocumentClick = async (docId: number, filename: string, title: string) => {
+  const handleDocumentClick = async (docId: number, title: string) => {
       try {
           const response = await axios.get(`/documents/${docId}/download`, {
               headers: { Authorization: `Bearer ${token}` },
@@ -172,7 +172,7 @@ export function Dashboard() {
                 recentDocs.map((doc) => (
                   <div 
                     key={doc.id} 
-                    onClick={() => handleDocumentClick(doc.id, doc.filename, doc.title)}
+                    onClick={() => handleDocumentClick(doc.id, doc.title)}
                     className="flex items-center gap-4 p-3 rounded-xl hover:bg-white/5 transition-colors cursor-pointer group"
                   >
                     <div className="w-10 h-10 rounded-lg bg-white/5 flex items-center justify-center">

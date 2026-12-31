@@ -1,5 +1,4 @@
-import React from 'react';
-import { Settings as SettingsIcon, Shield } from 'lucide-react';
+import { Shield } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export function Settings() {

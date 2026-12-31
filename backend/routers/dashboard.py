@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
-from sqlalchemy import func, case
-from datetime import datetime, timedelta
+from sqlalchemy import func
+from datetime import datetime
 import shutil
 import os
 

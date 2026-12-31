@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { GitBranch, CheckCircle2, XCircle, Clock, ArrowRight, Loader2, FileText } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { CheckCircle2, XCircle, Clock, Loader2, FileText } from 'lucide-react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { format } from 'date-fns';
@@ -20,7 +20,7 @@ interface WorkflowStats {
 }
 
 export function Workflow() {
-  const { token, user } = useAuth();
+  const { token } = useAuth();
   const [pendingDocs, setPendingDocs] = useState<Document[]>([]);
   const [stats, setStats] = useState<WorkflowStats>({ pending_review: 0, approved_today: 0, rejected_total: 0 });
   const [loading, setLoading] = useState(true);

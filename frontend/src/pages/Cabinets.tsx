@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useSearchParams } from 'react-router-dom';
-import { ChevronRight, ChevronDown, Folder, FolderOpen, Plus, Trash2, Edit2, FileText, Download, Eye, MoreVertical, X } from 'lucide-react';
+import { ChevronRight, ChevronDown, Folder, FolderOpen, Plus, Trash2, Edit2, FileText } from 'lucide-react';
 import { format } from 'date-fns';
 import { DocumentActions } from '../components/DocumentActions';
 

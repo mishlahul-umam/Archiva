@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Shield, Loader2, Save, User, CheckCircle2 } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Shield, Loader2, CheckCircle2 } from 'lucide-react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 

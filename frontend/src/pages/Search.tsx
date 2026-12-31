@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search as SearchIcon, Filter, FileText, Loader2, Download, Eye, Calendar, User as UserIcon, X, Trash2 } from 'lucide-react';
+import { Search as SearchIcon, FileText, Loader2, Calendar, X } from 'lucide-react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { format } from 'date-fns';
@@ -189,7 +189,7 @@ export function Search() {
       }
   };
 
-  const handleDocumentClick = async (docId: number, filename: string, title: string) => {
+  const handleDocumentClick = async (docId: number, title: string) => {
       try {
           const response = await axios.get(`/documents/${docId}/download`, {
               headers: { Authorization: `Bearer ${token}` },
@@ -262,7 +262,7 @@ export function Search() {
                           <div 
                             key={doc.id} 
                             className="p-4 rounded-xl bg-surface/50 border border-white/5 hover:border-accent/30 transition-all group cursor-pointer"
-                            onClick={() => handleDocumentClick(doc.id, doc.filename, doc.title)}
+                            onClick={() => handleDocumentClick(doc.id, doc.title)}
                           >
                               <div className="flex justify-between items-start">
                                   <div className="flex items-start gap-4">
@@ -303,7 +303,7 @@ export function Search() {
                                               onDelete={(e, d) => handleDelete(d.id, e)}
                                               canDelete={canDelete(doc)}
                                               onAddToCabinet={canDelete(doc) ? handleAddToCabinet : undefined}
-                                              onViewCabinet={(e, d) => navigate(`/cabinets?id=${d.cabinet_id}`)}
+                                              onViewCabinet={(_e, d) => navigate(`/cabinets?id=${d.cabinet_id}`)}
                                           />
                                       </div>
                                   </div>
