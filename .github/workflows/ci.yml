@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch makes the older run pointless
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (pyflakes, pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12" # the version of backend/Dockerfile
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      # pyflakes is a check tool only: it is not in the requirements files
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt pyflakes==4.1.0
+      # The scripts that are no longer used (debug_ai.py, test_ai.py, ...) are left out on purpose
+      - name: Unused imports and names
+        run: python -m pyflakes auth.py create_default_admin.py create_superuser.py database.py main.py models.py schemas*.py routers services tests
+      # The tests need no database, no Tesseract and no .env file
+      - name: Tests
+        run: python -m pytest -q
+
+  frontend:
+    name: Frontend (type check, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22 # the version of frontend/Dockerfile
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      # npm run build is "tsc -b && vite build": the type check comes first
+      - name: Type check and build
+        run: npm run build
